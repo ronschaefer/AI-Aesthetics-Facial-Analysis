@@ -106,14 +106,16 @@ function drawPopup(
   }
 
   ctx.globalAlpha *= clamp((age - 270) / 180, 0, 1);
-  const cardRadius = size * 0.012;
-  ctx.fillStyle = 'rgba(7, 15, 30, 0.90)';
-  ctx.strokeStyle = 'rgba(6, 182, 212, 0.42)';
-  ctx.lineWidth = Math.max(1, size * 0.0022);
-  ctx.beginPath();
-  ctx.roundRect(x, y, boxWidth, boxHeight, cardRadius);
-  ctx.fill();
-  ctx.stroke();
+  if (!bullseye) {
+    const cardRadius = size * 0.012;
+    ctx.fillStyle = 'rgba(7, 15, 30, 0.52)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = Math.max(1, size * 0.002);
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxWidth, boxHeight, cardRadius);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   drawContents({ x, y, width: boxWidth, height: boxHeight });
   ctx.restore();
@@ -138,7 +140,7 @@ export function drawFeatureReadout(
       const textY = box.y + box.height * (index === 0 ? 0.31 : 0.71);
       const content = row.slice(0, typed);
       const textWidth = box.width - 2 * pad;
-      ctx.fillStyle = index === 0 ? '#67e8f9' : '#cbd5e1';
+      ctx.fillStyle = index === 0 ? '#67e8f9' : '#f1f5f9';
       ctx.font =
         index === 0
           ? `600 ${fontSize * 0.95}px Orbitron, sans-serif`
@@ -162,8 +164,8 @@ export function drawScanGauge(
   seed: number
 ) {
   const size = Math.min(width, height);
-  const panelWidth = size * 0.27;
-  const panelHeight = panelWidth * 1.14;
+  const panelWidth = size * 0.25;
+  const panelHeight = panelWidth * 1.12;
   const { age } = popup;
   const scoreTime = Math.max(0, age - 350);
   const step = Math.floor(scoreTime / 720);
@@ -179,30 +181,34 @@ export function drawScanGauge(
 
   drawPopup(ctx, width, height, popup, panelWidth, panelHeight, pulsedColor, true, ({ x, y }) => {
     const centerX = x + panelWidth / 2;
-    const ringRadius = panelWidth * 0.285;
+    const ringRadius = panelWidth * 0.31;
     const centerY = y + panelHeight * 0.51;
-    const strokeWidth = Math.max(3, panelWidth * 0.068);
+    const strokeWidth = Math.max(3, panelWidth * 0.072);
     const startAngle = -Math.PI / 2;
     const endAngle = startAngle + Math.PI * 2 * (value / (max === 0 ? 1 : max));
 
-    // Title matching ReportDisplay Gauge header
+    // Title matching ReportDisplay Gauge header (transparent over portrait)
+    ctx.save();
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.72)';
+    ctx.shadowBlur = panelWidth * 0.04;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = `600 ${panelHeight * 0.082}px Rajdhani, sans-serif`;
-    ctx.fillText(metric.label.toUpperCase(), centerX, y + panelHeight * 0.13, panelWidth * 0.88);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = `600 ${panelHeight * 0.086}px Rajdhani, sans-serif`;
+    ctx.fillText(metric.label.toUpperCase(), centerX, y + panelHeight * 0.115, panelWidth * 0.94);
+    ctx.restore();
 
-    // Subtle track ring (#334155) matching ReportDisplay Gauge
+    // Translucent track ring matching circular gauge
     ctx.save();
     ctx.lineWidth = strokeWidth;
-    ctx.strokeStyle = '#334155';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
     ctx.beginPath();
     ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Solid teal inner circle (#00f5d4) matching ReportDisplay Gauge
+    // Translucent teal inner disc (portrait remains visible underneath)
     const innerRadius = ringRadius * 0.72;
-    ctx.fillStyle = '#00f5d4';
+    ctx.fillStyle = 'rgba(0, 245, 212, 0.34)';
     ctx.beginPath();
     ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2);
     ctx.fill();
@@ -212,31 +218,35 @@ export function drawScanGauge(
     ctx.lineWidth = strokeWidth;
     ctx.strokeStyle = pulsedColor;
     ctx.shadowColor = pulsedColor;
-    ctx.shadowBlur = panelWidth * 0.05;
+    ctx.shadowBlur = panelWidth * 0.055;
     ctx.beginPath();
     ctx.arc(centerX, centerY, ringRadius, startAngle, endAngle);
     ctx.stroke();
     ctx.restore();
 
-    // Center percentage & optional X/5 sub-value in black Orbitron on teal disc
+    // Crisp center percentage & optional X/5 sub-value
+    ctx.save();
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.65)';
+    ctx.shadowBlur = panelWidth * 0.03;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#000000';
-    ctx.font = `700 ${panelHeight * 0.145}px Orbitron, sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${panelHeight * 0.15}px Orbitron, sans-serif`;
     ctx.fillText(`${displayPct}%`, centerX, max !== 100 ? centerY - panelHeight * 0.032 : centerY, innerRadius * 1.8);
     if (max !== 100 && max !== 0) {
-      ctx.font = `600 ${panelHeight * 0.078}px Orbitron, sans-serif`;
+      ctx.font = `600 ${panelHeight * 0.08}px Orbitron, sans-serif`;
       ctx.fillText(`${value.toFixed(1)}/${max}`, centerX, centerY + panelHeight * 0.088, innerRadius * 1.7);
     }
 
     // Bottom caption matching ReportDisplay Gauge footer
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.88)';
-    ctx.font = `500 ${panelHeight * 0.068}px Rajdhani, sans-serif`;
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
+    ctx.font = `500 ${panelHeight * 0.07}px Rajdhani, sans-serif`;
     ctx.fillText(
       `(${isHigherBetter ? 'Higher' : 'Lower'} is better)`,
       centerX,
-      y + panelHeight * 0.895,
-      panelWidth * 0.88
+      y + panelHeight * 0.905,
+      panelWidth * 0.94
     );
+    ctx.restore();
   });
 }
