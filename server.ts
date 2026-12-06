@@ -1,12 +1,19 @@
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from '@google/genai';
-import type { AnalysisReport, GeminiApiResponse, TreatmentRecommendationReport } from './types.ts';
+import type {
+  AnalysisReport,
+  GeminiApiResponse,
+  LongevityEstimationResult,
+  TreatmentRecommendationReport,
+} from './types.ts';
 import {
   extractJsonObject,
   getAnalysisPrompt,
+  getLongevityEstimationPrompt,
   getTreatmentRecommendationPrompt,
   validateAndNormalizeAnalysisReport,
+  validateAndNormalizeLongevityEstimate,
   validateAndNormalizeTreatmentRecommendations,
 } from './shared/prompts.ts';
 
@@ -918,6 +925,59 @@ async function startServer() {
         console.error('Error in /api/treatment-recommendations:', parsed.message);
       }
       res.status(parsed.status).json({ error: `Failed to get treatment recommendations: ${parsed.message}` });
+    }
+  });
+
+  app.post('/api/estimate-longevity', async (req: Request, res: Response) => {
+    const { analysisReport, aiProvider, lmStudioUrl, lmStudioModel } = req.body ?? {};
+    if (typeof analysisReport !== 'object' || analysisReport === null || Array.isArray(analysisReport)) {
+      res.status(400).json({ error: 'Facial analysis report is required to estimate longevity.' });
+      return;
+    }
+
+    const report = analysisReport as AnalysisReport;
+    const ageStr = report.overallSummary?.estimatedFacialAge || '';
+    const ageMatch = ageStr.match(/(\d+)(?:-(\d+))?/);
+    const facialAgeYears = ageMatch
+      ? ageMatch[2]
+        ? (parseInt(ageMatch[1], 10) + parseInt(ageMatch[2], 10)) / 2
+        : parseInt(ageMatch[1], 10)
+      : null;
+
+    const prompt = getLongevityEstimationPrompt(report);
+
+    if (aiProvider === 'lmstudio') {
+      let baseUrl = DEFAULT_LM_STUDIO_URL;
+      try {
+        baseUrl = normalizeLmStudioUrl(lmStudioUrl);
+        const responseText = await callLmStudioChatCompletion(baseUrl, lmStudioModel, prompt);
+        const jsonStr = extractJsonObject(responseText);
+        const parsedData = JSON.parse(jsonStr) as Partial<LongevityEstimationResult>;
+        const validated = validateAndNormalizeLongevityEstimate(parsedData, facialAgeYears);
+        res.json(validated);
+      } catch (error) {
+        const message = formatLmStudioConnectionError(error, baseUrl);
+        console.warn('LM Studio error in /api/estimate-longevity:', message);
+        res.status(502).json({ error: `Failed to estimate longevity via LM Studio: ${message}` });
+      }
+      return;
+    }
+
+    try {
+      const ai = getGeminiClient();
+      const response = await generateContentWithFallback(ai, prompt);
+      const responseText = response.text;
+      if (!responseText) {
+        throw new Error('Empty response received from Gemini API.');
+      }
+
+      const jsonStr = extractJsonObject(responseText);
+      const parsedData = JSON.parse(jsonStr) as Partial<LongevityEstimationResult>;
+      const validated = validateAndNormalizeLongevityEstimate(parsedData, facialAgeYears);
+      res.json(validated);
+    } catch (error) {
+      const parsed = parseGeminiError(error);
+      res.status(parsed.status).json({ error: `Failed to estimate longevity: ${parsed.message}` });
     }
   });
 

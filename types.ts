@@ -136,6 +136,10 @@ export interface AdditionalObservations {
   wealthStatusVisualCuesCertaintyScore?: string;
   occupationLifestyleVisualCues?: string; 
   occupationLifestyleVisualCuesCertaintyScore?: string;
+
+  // Body Habitus / Weight Estimation
+  estimatedWeightVisual?: string;
+  estimatedWeightVisualCertaintyScore?: string;
 }
 
 
@@ -173,4 +177,13 @@ export interface TreatmentRecommendationDetails {
 export interface TreatmentRecommendationReport {
   treatmentRecommendationReport: TreatmentRecommendationDetails;
   error?: string; // For errors specific to fetching recommendations
+}
+
+export interface LongevityEstimationResult {
+  estimatedAgeAtDeath: number;
+  errorMarginYears: number;
+  estimatedLifespanRemainingRange: string;
+  estimatedLifeExpectancy: string;
+  certaintyScore: string;
+  error?: string;
 }

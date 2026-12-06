@@ -1,6 +1,7 @@
 import type {
   AnalysisReport,
   GeminiApiResponse,
+  LongevityEstimationResult,
   TreatmentRecommendationReport,
 } from '../types.ts';
 
@@ -120,7 +121,7 @@ JSON Format:
     "imageRealismAssessment": "String. Assessment of image realism. E.g., 'Appears to be a natural photograph.', 'May have signs of digital retouching (e.g., unnaturally smooth skin, altered features).', 'Image appears to be a cartoon/illustration/heavily filtered, not suitable for detailed facial analysis.' If no specific cues, state 'Appears to be a natural photograph.' or 'Not enough visual information for detailed realism assessment.' If an image is clearly a cartoon, illustration, or so heavily filtered that it does not represent a real human face for aesthetic analysis, state 'Image appears to be a cartoon/illustration/heavily filtered, not suitable for detailed facial analysis.' and provide minimal other findings."
   },
   "additionalObservations": {
-    "estimatedLifeExpectancy": "String. First, state the conditional remaining life expectancy. If available, use actuarial data for **Hawaii**. If 'genderPresentationVisualScaleCertaintyScore' indicates >75% certainty for gender AND/OR 'raceEthnicityCertaintyScore' indicates >50% certainty for race/ethnicity, incorporate these into the actuarial search (e.g., 'An average [Race] [Gender] living in Hawaii of [estimatedFacialAge from overallSummary] has a conditional remaining life expectancy of ~XX years.' or 'An average [Gender] living in Hawaii of [estimatedFacialAge from overallSummary] has a conditional remaining life expectancy of ~XX years.' or 'An average person living in Hawaii of [estimatedFacialAge from overallSummary] has a conditional remaining life expectancy of ~XX years.'). If specific Hawaiian data for that demographic is unavailable, use general developed country averages, noting this. Then, based on PURELY VISUAL cues (apparent health, vitality, signs of illness), provide an adjusted 'Est. Lifespan Remaining: [MIN_YEARS]-[MAX_YEARS] Years'. This remaining lifespan is the actuarially derived remainder, further adjusted based on your visual assessment (e.g., add/subtract years for exceptional vigor or signs of poor health). Frame this as an observation of potential longevity based on appearance. Example: 'An average White male living in Hawaii of 35 has a conditional remaining life expectancy of ~46 years. Based on visual cues, Est. Lifespan Remaining: 48-53 Years.' Be cautious and provide a reasonable range. If not enough visual information for the *adjustment*, state the actuarial conditional remaining lifespan and then note 'Visual cues are insufficient for further adjustment.' Omit this field entirely if 'estimatedFacialAge' from overallSummary is not determined.",
+    "estimatedLifeExpectancy": "String. First, state the conditional remaining life expectancy. If available, use actuarial data for **Hawaii**. If 'genderPresentationVisualScaleCertaintyScore' indicates >75% certainty for gender AND/OR 'raceEthnicityCertaintyScore' indicates >50% certainty for race/ethnicity, incorporate these into the actuarial search (e.g., 'An average [Race] [Gender] living in Hawaii of [estimatedFacialAge from overallSummary] has a conditional remaining life expectancy of ~XX years.' or 'An average [Gender] living in Hawaii of [estimatedFacialAge from overallSummary] has a conditional remaining life expectancy of ~XX years.' or 'An average person living in Hawaii of [estimatedFacialAge from overallSummary] has a conditional remaining life expectancy of ~XX years.'). If specific Hawaiian data for that demographic is unavailable, use general developed country averages, noting this. Then, based on PURELY VISUAL cues (apparent health, vitality, weight/habitus, smoking/sun signs), provide an adjusted 'Est. Lifespan Remaining: [MIN_YEARS]-[MAX_YEARS] Years' AND calculate 'Est. Age at Death: [AVG_DEATH_AGE] +/- [MARGIN] years' where [MARGIN] reflects real epistemic uncertainty (e.g. 2-4 years when visual/health cues are very clear, 6-10+ years when uncertain/obscured; do NOT default blindly to 5). Example: 'An average White male living in Hawaii of 35 has a conditional remaining life expectancy of ~46 years. Based on visual cues, Est. Lifespan Remaining: 45-53 Years (Est. Age at Death: 84 +/- 4 years).' Omit this field entirely if 'estimatedFacialAge' from overallSummary is not determined.",
     "estimatedLifeExpectancyCertaintyScore": "String (e.g., '60/100'). Certainty for the *visually adjusted* estimatedLifeExpectancy.",
     "genderPresentationVisualScale": "String (e.g., 'Visually appears predominantly Masculine', 'Balanced/Androgynous Features', 'Visually appears predominantly Feminine'). This is a textual scale based on visual cues.",
     "genderPresentationVisualScaleCertaintyScore": "String (e.g., '80/100'). Certainty for the genderPresentationVisualScale.",
@@ -149,7 +150,9 @@ JSON Format:
     "wealthStatusVisualCues": "String. Make a decisive visual judgment call starting with ONE exact rating tier: 'Appears Destitute', 'Appears Poor', 'Appears Middle Class', 'Appears Upper Class', or 'Appears Elite', followed by a concise explanation citing observed visual cues (skin/cosmetic upkeep, grooming refinement, visible clothing/collar/jewelry cues, overall polish). Example: 'Appears Upper Class — refined skincare maintenance, polished grooming, and structured visible attire suggest above-average discretionary upkeep.' Do not hedge between tiers when cues are visible; only state 'Not enough visual information.' if cues are completely obscured.",
     "wealthStatusVisualCuesCertaintyScore": "String (e.g., '55/100'). Certainty for wealth/status cues (provide >30/100 whenever visual cues are visible).",
     "occupationLifestyleVisualCues": "String (e.g., 'Even skin tone might suggest predominantly indoor lifestyle/occupation.') or omit/ 'Not enough visual information.'",
-    "occupationLifestyleVisualCuesCertaintyScore": "String (e.g., '40/100'). Certainty for occupation/lifestyle cues."
+    "occupationLifestyleVisualCuesCertaintyScore": "String (e.g., '40/100'). Certainty for occupation/lifestyle cues.",
+    "estimatedWeightVisual": "String. Make a decisive visual body-habitus/weight judgment starting with ONE exact rating tier: 'Appears Thin', 'Appears Well-Nourished', 'Appears Overweight', or 'Appears Obese', followed by a concise explanation citing facial/neck cues (cheek/buccal fullness, jawline/chin contour, submental fullness, neck proportions). Example: 'Appears Well-Nourished — balanced cheek fullness and defined jawline suggest a healthy weight range.' Only state 'Not enough visual information.' if facial contour cues are completely obscured.",
+    "estimatedWeightVisualCertaintyScore": "String (e.g., '70/100'). Certainty for estimatedWeightVisual (provide >30/100 whenever facial contour cues are visible)."
   }
 }
 
@@ -494,3 +497,108 @@ export const validateAndNormalizeTreatmentRecommendations = (
 
   return parsedData;
 };
+
+export const getLongevityEstimationPrompt = (analysisReport: AnalysisReport): string => {
+  const obs = analysisReport.additionalObservations ?? {};
+  const profileSummary = {
+    estimatedFacialAge: analysisReport.overallSummary?.estimatedFacialAge || 'Unknown',
+    visualYouthfulnessIndex: analysisReport.ageYouthfulness?.visualYouthfulnessIndex || 'Unknown',
+    skinLuminosityRadiance: analysisReport.ageYouthfulness?.skinLuminosityRadiance || 'Unknown',
+    overallWrinkleProminenceIndex: analysisReport.wrinklesFineLines?.overallWrinkleProminenceIndex || 'Unknown',
+    visibleSkinLaxityScore: analysisReport.wrinklesFineLines?.visibleSkinLaxityScore || 'Unknown',
+    observedPhotoagingLevel: analysisReport.fitzpatrickSunSafety?.observedPhotoagingLevel || 'Unknown',
+    imageRealismAssessment: analysisReport.facialFindings?.imageRealismAssessment || 'Natural photograph',
+    genderPresentationVisualScale: obs.genderPresentationVisualScale || 'Not specified',
+    raceEthnicity: obs.raceEthnicity || 'Not specified',
+    generalHealth: obs.generalHealth || 'Not specified',
+    estimatedWeightVisual: obs.estimatedWeightVisual || 'Not specified',
+    smokingVaping: obs.smokingVaping || 'Not specified',
+    sunExposureEvidence: obs.sunExposureEvidence || 'Not specified',
+    sleepQualityIndicators: obs.sleepQualityIndicators || 'Not specified',
+    groomingHabits: obs.groomingHabits || 'Not specified',
+    wealthStatusVisualCues: obs.wealthStatusVisualCues || 'Not specified',
+  };
+
+  return `
+You are an actuarial demography and visual-biomarker analyst estimating conditional human longevity for a client profile in Hawaii.
+Based strictly on the facial aesthetic & visual health cues summarized below, estimate this individual's expected age at death AND an honest statistical error margin (+/- years).
+
+Profile Data:
+${JSON.stringify(profileSummary, null, 2)}
+
+Instructions:
+1. Start from conditional life expectancy for a person of this estimated facial age (and likely gender/heritage if visually evident) living in Hawaii (which averages slightly higher longevity than US national baselines).
+2. Adjust up or down modestly based on visual biomarkers: skin vitality/youthfulness vs. chronological markers, estimated weight/habitus, grooming/self-care cues, sun damage, sleep/vascularity cues, and any possible smoking signs.
+3. Choose an honest, calibrated uncertainty bound 'errorMarginYears' (an integer between 2 and 14) reflecting how much uncertainty remains from visual cues alone:
+   - Narrower (2, 3, or 4 years): very clear unretouched photo with unambiguous facial age, clear habitus, and strong health cues.
+   - Moderate (6 or 7 years): mixed cues or moderate uncertainty about lifestyle/genetics.
+   - Wider (8 to 14 years): retouched/unclear image cues, ambiguous age, or conflicting health indicators.
+   Do NOT blindly output 5 every time; calibrate the error margin to the actual uncertainty of this subject.
+4. Ensure 'estimatedLifespanRemainingRange' equals "[MIN]-[MAX] Years" consistent with (estimatedAgeAtDeath - estimatedFacialAge +/- errorMarginYears).
+5. Return STRICTLY valid JSON (no markdown fences, no extra prose):
+
+{
+  "estimatedAgeAtDeath": 84,
+  "errorMarginYears": 4,
+  "estimatedLifespanRemainingRange": "46-54 Years",
+  "estimatedLifeExpectancy": "An average [demographic] living in Hawaii of [age] has a conditional remaining life expectancy of ~XX years. Based on visual biomarkers, Est. Lifespan Remaining: 46-54 Years (Est. Age at Death: 84 +/- 4 years).",
+  "certaintyScore": "65/100"
+}
+`;
+};
+
+export const validateAndNormalizeLongevityEstimate = (
+  rawData: Partial<LongevityEstimationResult>,
+  facialAgeYears: number | null
+): LongevityEstimationResult => {
+  if (rawData.error) {
+    throw new Error(rawData.error);
+  }
+
+  const parsedAge = Number(rawData.estimatedAgeAtDeath);
+  const parsedMargin = Number(rawData.errorMarginYears);
+
+  if (!Number.isFinite(parsedAge) || parsedAge < 15 || parsedAge > 125) {
+    throw new Error('AI longevity query returned an invalid estimated age at death.');
+  }
+  if (!Number.isFinite(parsedMargin) || parsedMargin < 1 || parsedMargin > 30) {
+    throw new Error('AI longevity query returned an invalid uncertainty error margin.');
+  }
+
+  const estimatedAgeAtDeath = Math.round(parsedAge);
+  const errorMarginYears = Math.max(1, Math.min(25, Math.round(parsedMargin)));
+
+  let estimatedLifespanRemainingRange =
+    typeof rawData.estimatedLifespanRemainingRange === 'string' && rawData.estimatedLifespanRemainingRange.trim()
+      ? rawData.estimatedLifespanRemainingRange.trim()
+      : '';
+
+  if (!estimatedLifespanRemainingRange && facialAgeYears !== null && Number.isFinite(facialAgeYears)) {
+    const minRem = Math.max(1, Math.round(estimatedAgeAtDeath - errorMarginYears - facialAgeYears));
+    const maxRem = Math.max(minRem + 1, Math.round(estimatedAgeAtDeath + errorMarginYears - facialAgeYears));
+    estimatedLifespanRemainingRange = `${minRem}-${maxRem} Years`;
+  }
+
+  let estimatedLifeExpectancy =
+    typeof rawData.estimatedLifeExpectancy === 'string' && rawData.estimatedLifeExpectancy.trim()
+      ? rawData.estimatedLifeExpectancy.trim()
+      : `Based on actuarial and visual cues, Est. Lifespan Remaining: ${estimatedLifespanRemainingRange || 'N/A'} (Est. Age at Death: ${estimatedAgeAtDeath} +/- ${errorMarginYears} years).`;
+
+  if (!/Est\.?\s*Age\s*(?:of|at)\s*Death:/i.test(estimatedLifeExpectancy)) {
+    estimatedLifeExpectancy += ` (Est. Age at Death: ${estimatedAgeAtDeath} +/- ${errorMarginYears} years).`;
+  }
+
+  const certaintyScore =
+    typeof rawData.certaintyScore === 'string' && rawData.certaintyScore.trim()
+      ? rawData.certaintyScore.trim()
+      : '60/100';
+
+  return {
+    estimatedAgeAtDeath,
+    errorMarginYears,
+    estimatedLifespanRemainingRange: estimatedLifespanRemainingRange || 'N/A',
+    estimatedLifeExpectancy,
+    certaintyScore,
+  };
+};
+

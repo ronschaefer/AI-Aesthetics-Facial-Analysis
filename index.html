@@ -143,6 +143,19 @@
     animation: liveScanSweep 1.6s ease-in-out infinite;
   }
 
+  @keyframes gaugeColorPulse {
+    0%, 100% {
+      filter: hue-rotate(-10deg) saturate(1) brightness(0.98);
+    }
+    50% {
+      filter: hue-rotate(14deg) saturate(1.24) brightness(1.16);
+    }
+  }
+  .gauge-color-pulse {
+    animation: gaugeColorPulse 3.6s ease-in-out infinite;
+    will-change: filter;
+  }
+
   /* Dashboard Specific Styles */
   .dashboard-panel {
     background-color: var(--dashboard-panel-bg, rgba(15, 23, 42, 0.75)); 

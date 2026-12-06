@@ -70,9 +70,11 @@ export default function ImageWithLandmarksCanvas({
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const scale = Math.min(1, 1100 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.max(0.5, Math.min(4, 1000 / Math.max(image.naturalWidth, image.naturalHeight)));
     const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame = 0;
     let start: number | undefined;
@@ -103,9 +105,9 @@ export default function ImageWithLandmarksCanvas({
     return () => cancelAnimationFrame(frame);
   }, [image, scanning]);
 
-  return <div className="relative max-w-full">
-    <canvas ref={canvasRef} className="max-w-full max-h-[74vh] block mx-auto rounded"
+  return <div className="relative w-full h-full flex items-center justify-center">
+    <canvas ref={canvasRef} className="w-full h-full object-contain block rounded"
       role="img" aria-label={scanning ? 'Facial scan animation with analysis preview gauges' : 'Facial photograph'}/>
-    {complete && <span className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900/80 px-3 py-1 text-sm text-cyan-200">Analysis complete</span>}
+    {complete && <span className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-950/85 border border-cyan-500/35 px-3 py-1 text-xs font-orbitron text-cyan-200">Analysis complete</span>}
   </div>;
 }

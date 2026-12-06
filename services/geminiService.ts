@@ -1,4 +1,4 @@
-import { AnalysisReport, TreatmentRecommendationReport } from '../types';
+import { AnalysisReport, LongevityEstimationResult, TreatmentRecommendationReport } from '../types';
 
 export type AiProvider = 'gemini' | 'lmstudio';
 
@@ -15,6 +15,7 @@ export interface AiProgressUpdate {
 }
 
 const SHORT_REQUEST_TIMEOUT_MS = 12000;
+const LONGEVITY_REQUEST_TIMEOUT_MS = 45000;
 const STREAM_INACTIVITY_TIMEOUT_MS = 90000;
 
 async function fetchWithTimeout(url: string, body: unknown, timeoutMs: number = SHORT_REQUEST_TIMEOUT_MS): Promise<Response> {
@@ -222,4 +223,28 @@ export const getTreatmentRecommendations = async (
     }
     throw new Error('Failed to get treatment recommendations due to an unknown error.');
   }
+};
+
+export const estimateLongevity = async (
+  analysisReport: AnalysisReport,
+  config?: AiProviderConfig
+): Promise<LongevityEstimationResult> => {
+  const response = await fetchWithTimeout(
+    '/api/estimate-longevity',
+    {
+      analysisReport,
+      aiProvider: config?.aiProvider ?? 'gemini',
+      lmStudioUrl: config?.lmStudioUrl,
+      lmStudioModel: config?.lmStudioModel,
+    },
+    LONGEVITY_REQUEST_TIMEOUT_MS
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(data?.error || `Longevity query failed with status ${response.status}`);
+  }
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+  return data as LongevityEstimationResult;
 };

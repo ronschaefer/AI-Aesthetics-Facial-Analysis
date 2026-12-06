@@ -5,8 +5,8 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import * as faceapi from 'face-api.js';
 import html2canvas from 'html2canvas'; 
 import { AnalysisReport, TreatmentRecommendationReport, WrinkleAreaDetail, PrimaryRecommendation, OverallSummary, AgeYouthfulness, WrinklesFineLinesDetailed, PigmentationIrregularities, SkinTextureSurfaceIrregularities, VisibleRednessVascularity, FitzpatrickSunSafety, FacialFindings, AdditionalObservations } from './types'; 
-import { analyzeFace, getTreatmentRecommendations, fetchLmStudioModels, type AiProvider, type AiProgressUpdate } from './services/geminiService';
-import { parseScoreValue, ParsedScore, getScoreHexColor, generateHtmlMiniGauge, generateHtmlWrinkleBarChart, generateHtmlFitzpatrickScale, parseFacialAge, parseLifeExpectancyRemaining, getWrinkleProminenceColorHex } from './utils'; 
+import { analyzeFace, estimateLongevity, getTreatmentRecommendations, fetchLmStudioModels, type AiProvider, type AiProgressUpdate } from './services/geminiService';
+import { parseScoreValue, ParsedScore, getScoreHexColor, generateHtmlMiniGauge, generateHtmlWrinkleBarChart, generateHtmlFitzpatrickScale, parseFacialAge, parseLifeExpectancyRemaining, computeEstimatedAgeOfDeath, getCertaintyLevelLabel, getWrinkleProminenceColorHex } from './utils'; 
 import ImageUploader from './components/ImageUploader';
 import ReportDisplay from './components/ReportDisplay';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -16,6 +16,9 @@ import ImageWithLandmarksCanvas from './components/ImageWithLandmarksCanvas';
 import TreatmentRecommendationsDisplay from './components/TreatmentRecommendationsDisplay';
 import TreatmentTechSpinner from './components/TreatmentTechSpinner';
 import AmbientScanBackground from './components/AmbientScanBackground';
+import HolographicHeadViewport from './components/HolographicHeadViewport';
+import HudLeftBiometrics from './components/HudLeftBiometrics';
+import HudRightTreatments from './components/HudRightTreatments';
 import LiveAiFeed, { type LiveAiFeedItem } from './components/LiveAiFeed';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/';
@@ -29,6 +32,7 @@ const App: React.FC = () => {
   
   const [treatmentRecommendations, setTreatmentRecommendations] = useState<TreatmentRecommendationReport | null>(null);
   const [isFetchingRecommendations, setIsFetchingRecommendations] = useState<boolean>(false);
+  const [isEstimatingLongevity, setIsEstimatingLongevity] = useState<boolean>(false);
   const [recommendationError, setRecommendationError] = useState<string | null>(null);
 
   const [showReportSection, setShowReportSection] = useState<boolean>(false);
@@ -174,7 +178,8 @@ const App: React.FC = () => {
     setImageExportSuccess(false);
     setIsExportingImage(false);
     setCompletionSoundPlayedForCurrentReport(false); 
-    setFacialAnalysisCompleted(false); 
+    setFacialAnalysisCompleted(false);
+    setIsEstimatingLongevity(false);
   };
 
   const processImageDataUrl = useCallback(async (imageDataUrl: string, sourceName: string) => {
@@ -355,19 +360,52 @@ const App: React.FC = () => {
       setIsLoadingAnalysis(false); 
 
       setIsFetchingRecommendations(true);
+      setIsEstimatingLongevity(true);
       setRecommendationError(null);
-      try {
-        const recs = await getTreatmentRecommendations(report, providerConfig, pushFeedItem);
-        setTreatmentRecommendations(recs);
-      } catch (err) {
-        if (err instanceof Error) setRecommendationError(err.message);
-        else setRecommendationError("An unknown error occurred while fetching recommendations.");
-        setTreatmentRecommendations(null);
-      } finally {
-        setIsFetchingRecommendations(false);
-        setFacialAnalysisCompleted(true);
-        setIsAnimatingLandmarks(false);
-      }
+      pushFeedItem({ label: 'Longevity AI', text: 'Querying AI for actuarial & visual lifespan bounds...', isSnippet: false });
+
+      const longevityPromise = estimateLongevity(report, providerConfig)
+        .then((longevityResult) => {
+          setAnalysisReport((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              additionalObservations: {
+                ...prev.additionalObservations,
+                estimatedLifeExpectancy: longevityResult.estimatedLifeExpectancy,
+                estimatedLifeExpectancyCertaintyScore: longevityResult.certaintyScore,
+              },
+            };
+          });
+          pushFeedItem({
+            label: 'Longevity AI',
+            text: `Est. Age of Death: ${longevityResult.estimatedAgeAtDeath} +/- ${longevityResult.errorMarginYears} years`,
+            isSnippet: true,
+          });
+        })
+        .catch((err) => {
+          console.warn('Dedicated longevity AI query failed:', err instanceof Error ? err.message : err);
+        })
+        .finally(() => {
+          setIsEstimatingLongevity(false);
+        });
+
+      const recommendationsPromise = getTreatmentRecommendations(report, providerConfig, pushFeedItem)
+        .then((recs) => {
+          setTreatmentRecommendations(recs);
+        })
+        .catch((err) => {
+          if (err instanceof Error) setRecommendationError(err.message);
+          else setRecommendationError("An unknown error occurred while fetching recommendations.");
+          setTreatmentRecommendations(null);
+        })
+        .finally(() => {
+          setIsFetchingRecommendations(false);
+          setFacialAnalysisCompleted(true);
+          setIsAnimatingLandmarks(false);
+        });
+
+      await Promise.allSettled([longevityPromise, recommendationsPromise]);
 
     } catch (err) {
       if (err instanceof Error) setAnalysisError(err.message);
@@ -376,7 +414,8 @@ const App: React.FC = () => {
       setIsAnimatingLandmarks(false);
       setFacialAnalysisCompleted(true); 
       setIsLoadingAnalysis(false);
-      setIsFetchingRecommendations(false); 
+      setIsFetchingRecommendations(false);
+      setIsEstimatingLongevity(false);
     }
   }, [imageBase64, aiProvider, lmStudioUrl, lmStudioModel]); 
 
@@ -399,6 +438,7 @@ const App: React.FC = () => {
   const formatSpeculativeDeductionKeyForText = (key: string): string => {
     if (key === 'estimatedLifeExpectancy') return "Longevity";
     if (key === 'genderPresentationVisualScale') return "Gender";
+    if (key === 'estimatedWeightVisual') return "Weight Estimate";
     return key
       .replace(/([A-Z])/g, ' $1') 
       .replace(/^./, str => str.toUpperCase()) 
@@ -577,10 +617,15 @@ const App: React.FC = () => {
                 output += formatTextLine(formatSpeculativeDeductionKeyForText(itemKey), itemValue);
                 if (itemKey === 'estimatedLifeExpectancy' && parsedFacialAgeNum !== null) {
                     output += `  Facial Age: ${parsedFacialAgeNum.toFixed(0)} Years\n`;
+                    const ageOfDeath = computeEstimatedAgeOfDeath(parsedFacialAgeNum, itemValue);
+                    if (ageOfDeath) {
+                        output += `  Estimated Age of Death: ${ageOfDeath.formatted}\n`;
+                    }
                 }
                 if (itemCertValue && shouldDisplayFindingForText(itemCertValue)) {
                     const certData = parseScoreValue(itemCertValue, 0, 100, "Certainty");
-                    output += `  Certainty: ${generateTextBar(certData)} ${Math.round((certData.value / certData.max) * 100)}%\n`;
+                    const certTier = getCertaintyLevelLabel(certData);
+                    output += `  Certainty (${certTier}): ${generateTextBar(certData)} ${Math.round((certData.value / certData.max) * 100)}%\n`;
                 }
                 hasDisplayedItems = true;
                 handledKeys.add(itemKey);
@@ -749,6 +794,7 @@ const App: React.FC = () => {
   const formatSpeculativeDeductionKeyForHtml = (key: string): string => {
     if (key === 'estimatedLifeExpectancy') return "Longevity";
     if (key === 'genderPresentationVisualScale') return "Gender";
+    if (key === 'estimatedWeightVisual') return "Weight Estimate";
     return key
       .replace(/([A-Z])/g, ' $1') 
       .replace(/^./, (str) => str.toUpperCase()) 
@@ -959,6 +1005,10 @@ const App: React.FC = () => {
                         </div>
                     </div>`;
             }
+            const ageOfDeathHtml = computeEstimatedAgeOfDeath(parsedFacialAgeNum, additionalObservations.estimatedLifeExpectancy);
+            const longevityCertParsed = additionalObservations.estimatedLifeExpectancyCertaintyScore
+                ? parseScoreValue(additionalObservations.estimatedLifeExpectancyCertaintyScore, 0, 100, "Certainty")
+                : null;
             deductionsHtml += `
                 <div class="speculative-item">
                     <div class="speculative-item-content">
@@ -966,10 +1016,11 @@ const App: React.FC = () => {
                             <h5 class="speculative-label">${formatSpeculativeDeductionKeyForHtml('estimatedLifeExpectancy')}</h5>
                             <p class="speculative-value" style="color: #60a5fa;">${additionalObservations.estimatedLifeExpectancy}</p>
                              ${parsedFacialAgeNum !== null ? `<p class="facial-age-text">Facial Age: ${parsedFacialAgeNum.toFixed(0)} Years</p>` : ''}
+                             ${ageOfDeathHtml ? `<p style="font-size: 0.85rem; font-weight: 700; color: #00f5d4; margin-top: 2px;">Estimated Age of Death: ${ageOfDeathHtml.formatted}</p>` : ''}
                         </div>
                     </div>
                     ${longevityBarHtml}
-                    ${additionalObservations.estimatedLifeExpectancyCertaintyScore ? generateHtmlMiniGauge("Certainty", parseScoreValue(additionalObservations.estimatedLifeExpectancyCertaintyScore,0,100,"Certainty")) : ''}
+                    ${longevityCertParsed ? generateHtmlMiniGauge("Certainty", longevityCertParsed, undefined, undefined, getCertaintyLevelLabel(longevityCertParsed)) : ''}
                 </div>`;
             hasDisplayedItems = true;
         }
@@ -981,7 +1032,7 @@ const App: React.FC = () => {
                  deductionsHtml += `<div class="speculative-item">
                                    <h5 class="speculative-label">${formatSpeculativeDeductionKeyForHtml('genderPresentationVisualScale')}</h5>
                                    <p class="speculative-value">${additionalObservations.genderPresentationVisualScale}</p>
-                                   ${generateHtmlMiniGauge("Certainty", certScore)}
+                                   ${generateHtmlMiniGauge("Certainty", certScore, undefined, undefined, getCertaintyLevelLabel(certScore))}
                                  </div>`;
                 hasDisplayedItems = true;
             }
@@ -1001,7 +1052,7 @@ const App: React.FC = () => {
                     deductionsHtml += `<div class="speculative-item">
                                        <h5 class="speculative-label">${formatSpeculativeDeductionKeyForHtml(key)}</h5>
                                        <p class="speculative-value">${value}</p>
-                                       ${generateHtmlMiniGauge("Certainty", certScore)}
+                                       ${generateHtmlMiniGauge("Certainty", certScore, undefined, undefined, getCertaintyLevelLabel(certScore))}
                                      </div>`;
                     hasDisplayedItems = true;
                 }
@@ -1105,394 +1156,608 @@ const App: React.FC = () => {
   const showActionButtons = analysisReport && !isLoadingAnalysis && !isFetchingRecommendations; 
 
 
+  const detectedHeadGender: 'female' | 'male' = React.useMemo(() => {
+    const genderText = analysisReport?.additionalObservations?.genderPresentationVisualScale || '';
+    if (!genderText || /not enough visual/i.test(genderText)) {
+      return 'female';
+    }
+    const hasFemale = /\b(female|feminine|woman)\b/i.test(genderText);
+    const hasMale = /\b(male|masculine|man|gentleman)\b/i.test(genderText);
+    if (hasMale && !hasFemale) {
+      return 'male';
+    }
+    return 'female';
+  }, [analysisReport]);
+
+  const latestFeedSnippet =
+    liveFeedItems.length > 0 ? liveFeedItems[liveFeedItems.length - 1].text : null;
+
+  const diagnosticHeadline = !modelsLoaded
+    ? 'INITIALIZING VISION MODELS...'
+    : isProcessingImage
+    ? 'CROPPING & DETECTING FACE...'
+    : isLoadingAnalysis
+    ? latestFeedSnippet || 'ALGORITHM DETECTING — ANALYZING FACE...'
+    : isFetchingRecommendations
+    ? latestFeedSnippet || 'GENERATING PERSONALIZED TREATMENTS...'
+    : analysisReport && treatmentRecommendations
+    ? 'ANALYSIS COMPLETE — TELEMETRY LOCKED'
+    : analysisReport
+    ? 'FACIAL ANALYSIS COMPLETE'
+    : croppedImageElement
+    ? 'FACE DETECTED — READY TO ANALYZE'
+    : 'STANDBY — LOAD FRONTAL PORTRAIT';
+
+  const facialAgeNum = parseFacialAge(analysisReport?.overallSummary?.estimatedFacialAge);
+  const bottomDeathEstimate = computeEstimatedAgeOfDeath(
+    facialAgeNum,
+    analysisReport?.additionalObservations?.estimatedLifeExpectancy
+  );
+
+  const handleCenterDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!modelsLoaded || isProcessingImage || isLoadingAnalysis || isFetchingRecommendations) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      handleImageUpload(file);
+    }
+  };
+
   return (
-    <div className="relative min-h-screen p-4 sm:p-8 flex flex-col items-center">
-      <AmbientScanBackground />
-      <input 
-        type="file" 
-        accept="image/*" 
-        capture="user" 
-        ref={cameraFileInputRef} 
-        onChange={handleCameraFileSelected} 
+    <div className="relative min-h-screen px-2.5 sm:px-5 py-3 flex flex-col items-center text-slate-200">
+      <AmbientScanBackground
+        headGender={detectedHeadGender}
+        analysisReport={analysisReport}
+        treatmentRecommendations={treatmentRecommendations}
+      />
+      <input
+        type="file"
+        accept="image/*"
+        capture="user"
+        ref={cameraFileInputRef}
+        onChange={handleCameraFileSelected}
         className="hidden"
         aria-label="Take photo with camera"
       />
-      <header className="w-full max-w-4xl mb-8 text-center bg-slate-800/50 backdrop-blur-md rounded-xl p-4 sm:p-6 shadow-lg border border-dashboard-border">
-        <h1 className="text-3xl sm:text-4xl font-bold animated-gradient-text py-2 font-orbitron">
-          Botox Oahu AI Facial Analysis
-        </h1>
-        <p className="text-dashboard-text-secondary mt-2 text-sm sm:text-base">
-          Upload, or take a photo of a clear, full-frontal face. Our AI will analyze it and suggest potential aesthetic treatments.
-        </p>
-      </header>
 
-      <main className="w-full max-w-4xl shadow-2xl rounded-lg p-6 sm:p-8 bg-slate-800/50 backdrop-blur-md border border-dashboard-border">
-        {!modelsLoaded && !analysisError && (
-          <div className="text-center py-4">
-            <p className="text-lg text-dashboard-accent-teal animate-pulse">Loading face detection capabilities...</p>
+      {/* Outer Diagnostic Console Frame */}
+      <div className="w-full max-w-[1440px] flex flex-col gap-3">
+        {/* TOP TELEMETRY CONSOLE BAR */}
+        <header className="w-full bg-[#070f1e]/95 border border-cyan-500/30 rounded-lg px-3.5 py-2 shadow-[0_0_24px_rgba(6,182,212,0.1)] flex flex-col lg:flex-row items-center justify-between gap-3">
+          {/* Brand + Engine Selector */}
+          <div className="flex items-center gap-4 shrink-0">
+            <h1 className="font-orbitron text-sm sm:text-base font-bold animated-gradient-text whitespace-nowrap">
+              Botox Oahu AI
+            </h1>
+            <label className="flex items-center gap-1.5 text-xs text-slate-300 whitespace-nowrap">
+              <span className="text-slate-400">Engine:</span>
+              <select
+                className="rounded border border-cyan-500/30 bg-slate-950 px-2 py-1 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+                value={aiProvider}
+                disabled={isLoadingAnalysis || isFetchingRecommendations}
+                onChange={(event) => {
+                  const next = event.target.value === 'lmstudio' ? 'lmstudio' : 'gemini';
+                  setAiProvider(next);
+                  setLmStudioFeedback(null);
+                  try {
+                    window.localStorage.setItem('botoxOahu_aiProvider', next);
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+              >
+                <option value="gemini">Cloud Gemini</option>
+                <option value="lmstudio">LM Studio (Local)</option>
+              </select>
+            </label>
           </div>
-        )}
 
-        {modelsLoaded && (
-          <div className="flex flex-col items-center justify-center gap-4 mb-8">
-            <h2 className="text-xl font-semibold text-dashboard-accent-teal mb-0 sm:mb-2 text-center font-orbitron">1. Provide Your Image</h2>
-            <div className="flex flex-col sm:flex-row items-center sm:items-stretch justify-center gap-3 sm:gap-4 w-full">
-                <ImageUploader 
-                    key={uploaderKey} 
-                    onImageUpload={handleImageUpload} 
-                    disabled={!modelsLoaded || isProcessingImage || isLoadingAnalysis || isFetchingRecommendations} 
-                />
-                <button
-                    onClick={handleTakePhotoClick}
-                    disabled={!modelsLoaded || isProcessingImage || isLoadingAnalysis || isFetchingRecommendations}
-                    className="px-6 py-3 bg-dashboard-accent-orange hover:bg-dashboard-accent-orange-dark text-slate-900 font-medium rounded-lg shadow-sm transition duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-dashboard-accent-orange focus:ring-opacity-75 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center w-full sm:w-auto"
-                    aria-label="Take a photo using device camera"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586l-.293-.293A2 2 0 0013.121 4H6.879a2 2 0 00-1.414.586L5.172 5H4zm10 5a3 3 0 11-6 0 3 3 0 016 0zm-9 0a1 1 0 112 0 1 1 0 01-2 0z" clipRule="evenodd" />
-                    </svg>
-                    Take Photo
-                </button>
-            </div>
-            <div className="mt-2 flex flex-col items-center gap-3 w-full max-w-2xl">
-              <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
-                <label className="flex items-center gap-2 text-dashboard-text-secondary">
-                  AI Engine
-                  <select
-                    className="rounded border border-dashboard-border bg-slate-900 px-2.5 py-1 text-dashboard-text"
-                    value={aiProvider}
-                    disabled={isLoadingAnalysis || isFetchingRecommendations}
-                    onChange={(event) => {
-                      const next = event.target.value === 'lmstudio' ? 'lmstudio' : 'gemini';
-                      setAiProvider(next);
-                      setLmStudioFeedback(null);
-                      try {
-                        window.localStorage.setItem('botoxOahu_aiProvider', next);
-                      } catch {
-                        // ignore storage errors
-                      }
-                    }}
-                  >
-                    <option value="gemini">Cloud Gemini</option>
-                    <option value="lmstudio">LM Studio (Local / MedGemma)</option>
-                  </select>
-                </label>
-
-                {croppedImageElement && faceLandmarks && (
-                  <label className="flex items-center gap-2 text-dashboard-text-secondary">
-                    Overlay landmarks
-                    <select
-                      className="rounded border border-dashboard-border bg-slate-900 px-2 py-1 text-dashboard-text"
-                      value={landmarkDetector}
-                      disabled={isLoadingAnalysis || isFetchingRecommendations}
-                      onChange={event => setLandmarkDetector(event.target.value === 'face-api' ? 'face-api' : 'mediapipe')}
-                    >
-                      <option value="mediapipe">MediaPipe (dense mesh)</option>
-                      <option value="face-api">face-api.js (68 points)</option>
-                    </select>
-                  </label>
-                )}
+          {/* Center Diagnostic Status Banner */}
+          <div className="flex-1 w-full lg:w-auto max-w-xl flex flex-col items-center">
+            <div className="w-full flex items-center justify-center gap-2">
+              <span className="hidden sm:inline text-[10px] font-orbitron tracking-widest text-cyan-300 uppercase whitespace-nowrap">
+                Diagnostic Status
+              </span>
+              <div
+                className={`flex-1 max-w-md px-3 py-1 rounded border text-center font-orbitron text-[11px] tracking-wider truncate ${
+                  isLoadingAnalysis || isFetchingRecommendations || isProcessingImage
+                    ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
+                    : analysisReport
+                    ? 'border-teal-400/50 bg-teal-500/10 text-teal-200'
+                    : 'border-cyan-500/30 bg-slate-900/90 text-cyan-200'
+                }`}
+                title={diagnosticHeadline}
+              >
+                {diagnosticHeadline}
               </div>
-
-              {aiProvider === 'lmstudio' && (
-                <div className="w-full rounded-lg border border-dashboard-border bg-slate-900/70 p-3.5 text-left text-xs sm:text-sm space-y-2.5">
-                  <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
-                    <label className="flex-1 flex flex-col gap-1 text-dashboard-text-secondary">
-                      LM Studio Server URL
-                      <input
-                        type="text"
-                        value={lmStudioUrl}
-                        disabled={isLoadingAnalysis || isFetchingRecommendations}
-                        placeholder="http://127.0.0.1:1234"
-                        onChange={(event) => {
-                          const val = event.target.value;
-                          setLmStudioUrl(val);
-                          try {
-                            window.localStorage.setItem('botoxOahu_lmStudioUrl', val);
-                          } catch {
-                            // ignore storage errors
-                          }
-                        }}
-                        className="rounded border border-dashboard-border bg-slate-950 px-2.5 py-1.5 text-dashboard-text focus:outline-none focus:border-dashboard-accent-teal"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={isTestingLmStudio || isLoadingAnalysis || isFetchingRecommendations}
-                      onClick={async () => {
-                        setIsTestingLmStudio(true);
-                        setLmStudioFeedback(null);
-                        try {
-                          const { models, resolvedUrl } = await fetchLmStudioModels(lmStudioUrl);
-                          setLmStudioModels(models);
-                          if (models.length > 0 && !models.includes(lmStudioModel)) {
-                            setLmStudioModel(models[0]);
-                            try {
-                              window.localStorage.setItem('botoxOahu_lmStudioModel', models[0]);
-                            } catch {
-                              // ignore storage errors
-                            }
-                          }
-                          setLmStudioFeedback({
-                            ok: models.length > 0,
-                            text:
-                              models.length > 0
-                                ? `Connected to ${resolvedUrl} (${models.length} model${models.length === 1 ? '' : 's'} available).`
-                                : `Connected to ${resolvedUrl}, but no model is loaded yet. Load a vision-capable MedGemma model in LM Studio.`,
-                          });
-                        } catch (err) {
-                          setLmStudioFeedback({
-                            ok: false,
-                            text: err instanceof Error ? err.message : 'Unable to reach LM Studio server.',
-                          });
-                        } finally {
-                          setIsTestingLmStudio(false);
-                        }
-                      }}
-                      className="px-3.5 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-dashboard-text font-medium transition disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {isTestingLmStudio ? 'Connecting...' : 'Load Models'}
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
-                    <label className="flex-1 flex flex-col gap-1 text-dashboard-text-secondary">
-                      Model ID (optional — uses first loaded model if blank)
-                      {lmStudioModels.length > 0 ? (
-                        <select
-                          value={lmStudioModel}
-                          disabled={isLoadingAnalysis || isFetchingRecommendations}
-                          onChange={(event) => {
-                            const val = event.target.value;
-                            setLmStudioModel(val);
-                            try {
-                              window.localStorage.setItem('botoxOahu_lmStudioModel', val);
-                            } catch {
-                              // ignore storage errors
-                            }
-                          }}
-                          className="rounded border border-dashboard-border bg-slate-950 px-2.5 py-1.5 text-dashboard-text"
-                        >
-                          {lmStudioModels.map((modelId) => (
-                            <option key={modelId} value={modelId}>
-                              {modelId}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          value={lmStudioModel}
-                          disabled={isLoadingAnalysis || isFetchingRecommendations}
-                          placeholder="e.g. medgemma-4b-it (auto-detects if empty)"
-                          onChange={(event) => {
-                            const val = event.target.value;
-                            setLmStudioModel(val);
-                            try {
-                              window.localStorage.setItem('botoxOahu_lmStudioModel', val);
-                            } catch {
-                              // ignore storage errors
-                            }
-                          }}
-                          className="rounded border border-dashboard-border bg-slate-950 px-2.5 py-1.5 text-dashboard-text focus:outline-none focus:border-dashboard-accent-teal"
-                        />
-                      )}
-                    </label>
-                  </div>
-
-                  {lmStudioFeedback && (
-                    <p className={lmStudioFeedback.ok ? 'text-emerald-300 text-xs' : 'text-amber-300 text-xs'}>
-                      {lmStudioFeedback.text}
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
-            {showAnalyzeButton && (
+          </div>
+
+          {/* Right Quick Console Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            {showActionButtons ? (
+              <>
                 <button
-                onClick={handleAnalyze}
-                disabled={isLoadingAnalysis || isFetchingRecommendations} 
-                className="mt-6 px-8 py-3 bg-gradient-to-r from-dashboard-accent-blue to-dashboard-accent-teal hover:from-dashboard-accent-blue-dark hover:to-dashboard-accent-teal-dark text-white font-semibold rounded-lg shadow-md transition-transform duration-150 ease-in-out hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-50 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto font-orbitron"
-                aria-label="Analyze Face and Get Suggestions"
+                  type="button"
+                  onClick={handleStartOver}
+                  className="px-2.5 py-1 text-xs font-orbitron uppercase tracking-wider rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition whitespace-nowrap"
                 >
-                2. Analyze & Get Suggestions
+                  New Scan
                 </button>
+                <button
+                  type="button"
+                  onClick={handleCopyTextReport}
+                  className="px-2.5 py-1 text-xs font-orbitron uppercase tracking-wider rounded border border-cyan-500/40 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25 transition whitespace-nowrap"
+                >
+                  {isTextCopied ? 'Copied!' : 'Copy Text'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyHtmlReport}
+                  className="px-2.5 py-1 text-xs font-orbitron uppercase tracking-wider rounded border border-teal-400/40 bg-teal-500/15 text-teal-100 hover:bg-teal-500/25 transition whitespace-nowrap"
+                >
+                  {isHtmlCopied ? 'Copied!' : 'Copy HTML'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportAsImage}
+                  disabled={isExportingImage}
+                  className="px-2.5 py-1 text-xs font-orbitron uppercase tracking-wider rounded border border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 transition whitespace-nowrap"
+                >
+                  {isExportingImage ? 'Saving...' : imageExportSuccess ? 'Saved!' : 'Save JPG'}
+                </button>
+              </>
+            ) : (
+              <svg viewBox="0 0 110 26" className="w-24 h-6 hidden sm:block opacity-80">
+                <path
+                  d="M 2 13 Q 16 3, 28 13 T 54 13 T 80 13 T 108 13"
+                  fill="none"
+                  stroke="#00f5d4"
+                  strokeWidth="1.4"
+                />
+                <path
+                  d="M 2 15 Q 20 22, 36 13 T 72 13 T 108 11"
+                  fill="none"
+                  stroke="rgba(56,189,248,0.45)"
+                  strokeWidth="1"
+                />
+              </svg>
+            )}
+          </div>
+        </header>
+
+        {/* Compact LM Studio Local Settings Drawer (only shown when LM Studio selected) */}
+        {aiProvider === 'lmstudio' && (
+          <div className="w-full rounded-lg border border-cyan-500/30 bg-[#070f1e]/95 px-3.5 py-2.5 text-xs flex flex-col lg:flex-row lg:items-center gap-2.5">
+            <label className="flex-1 flex items-center gap-2 text-slate-300">
+              <span className="whitespace-nowrap text-slate-400">LM Studio URL</span>
+              <input
+                type="text"
+                value={lmStudioUrl}
+                disabled={isLoadingAnalysis || isFetchingRecommendations}
+                placeholder="http://127.0.0.1:1234"
+                onChange={(event) => {
+                  const val = event.target.value;
+                  setLmStudioUrl(val);
+                  try {
+                    window.localStorage.setItem('botoxOahu_lmStudioUrl', val);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="flex-1 rounded border border-cyan-500/30 bg-slate-950 px-2.5 py-1 text-slate-100 focus:outline-none focus:border-cyan-400"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={isTestingLmStudio || isLoadingAnalysis || isFetchingRecommendations}
+              onClick={async () => {
+                setIsTestingLmStudio(true);
+                setLmStudioFeedback(null);
+                try {
+                  const { models, resolvedUrl } = await fetchLmStudioModels(lmStudioUrl);
+                  setLmStudioModels(models);
+                  if (models.length > 0 && !models.includes(lmStudioModel)) {
+                    setLmStudioModel(models[0]);
+                    try {
+                      window.localStorage.setItem('botoxOahu_lmStudioModel', models[0]);
+                    } catch {
+                      // ignore
+                    }
+                  }
+                  setLmStudioFeedback({
+                    ok: models.length > 0,
+                    text:
+                      models.length > 0
+                        ? `Connected (${models.length} model${models.length === 1 ? '' : 's'})`
+                        : `Connected to ${resolvedUrl} — load a vision MedGemma model in LM Studio.`,
+                  });
+                } catch (err) {
+                  setLmStudioFeedback({
+                    ok: false,
+                    text: err instanceof Error ? err.message : 'Unable to reach LM Studio server.',
+                  });
+                } finally {
+                  setIsTestingLmStudio(false);
+                }
+              }}
+              className="px-3 py-1 rounded bg-slate-800 border border-cyan-500/35 hover:bg-slate-700 text-cyan-100 font-medium transition disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              {isTestingLmStudio ? 'Connecting...' : 'Load Models'}
+            </button>
+            <label className="flex-1 flex items-center gap-2 text-slate-300">
+              <span className="whitespace-nowrap text-slate-400">Model</span>
+              {lmStudioModels.length > 0 ? (
+                <select
+                  value={lmStudioModel}
+                  disabled={isLoadingAnalysis || isFetchingRecommendations}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setLmStudioModel(val);
+                    try {
+                      window.localStorage.setItem('botoxOahu_lmStudioModel', val);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex-1 rounded border border-cyan-500/30 bg-slate-950 px-2.5 py-1 text-slate-100"
+                >
+                  {lmStudioModels.map((modelId) => (
+                    <option key={modelId} value={modelId}>
+                      {modelId}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={lmStudioModel}
+                  disabled={isLoadingAnalysis || isFetchingRecommendations}
+                  placeholder="medgemma-4b-it (auto if blank)"
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setLmStudioModel(val);
+                    try {
+                      window.localStorage.setItem('botoxOahu_lmStudioModel', val);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex-1 rounded border border-cyan-500/30 bg-slate-950 px-2.5 py-1 text-slate-100 focus:outline-none focus:border-cyan-400"
+                />
+              )}
+            </label>
+            {lmStudioFeedback && (
+              <span className={lmStudioFeedback.ok ? 'text-emerald-300 text-xs shrink-0' : 'text-amber-300 text-xs shrink-0'}>
+                {lmStudioFeedback.text}
+              </span>
             )}
           </div>
         )}
-        
-        {isProcessingImage && (
-          <div className="text-center py-4">
-            <div className="flex justify-center items-center">
-              <div className="w-6 h-6 border-2 border-t-dashboard-accent-teal border-r-dashboard-accent-teal border-b-dashboard-accent-teal border-l-slate-700 rounded-full animate-spin mr-2"></div>
-              <p className="text-md text-dashboard-text-secondary">Processing image: Cropping face...</p>
-            </div>
-          </div>
-        )}
 
-        {croppedImageElement && !isProcessingImage && (
-          <div className="my-6 flex flex-col items-center" aria-label="Image preview area">
-            <figure className="border border-dashboard-border rounded-lg p-1 shadow-lg w-full max-h-[75vh] flex justify-center items-center bg-black/20">
-              <ImageWithLandmarksCanvas
-                image={croppedImageElement}
-                landmarks={faceLandmarks}
-                landmarkDetector={landmarkDetector}
-                cropBox={cropBox}
-                startAnimation={isAnimatingLandmarks}
-                analysisReport={analysisReport}
-                appError={analysisError || recommendationError}
-                facialAnalysisCompleted={facialAnalysisCompleted} 
-              />
-            </figure>
-            <LiveAiFeed
-              items={liveFeedItems}
-              isActive={isLoadingAnalysis || isFetchingRecommendations}
-              phaseTitle={isLoadingAnalysis ? 'AI Facial Analysis Running' : 'Personalizing Treatment Plan'}
-            />
-          </div>
-        )}
-        
-        {analysisError && !isLoadingAnalysis && !isProcessingImage && <ErrorMessage message={analysisError} />}
-        
-        {showReportSection && (
-            <section id="report-section" className="mt-8" aria-live="polite">
-                {isLoadingAnalysis && <LoadingSpinner />}
-                {analysisError && !isLoadingAnalysis && <ErrorMessage message={analysisError} />}
-                {analysisReport && !isLoadingAnalysis && !analysisError && (
-                    <>
-                        <h2 className="text-2xl sm:text-3xl font-semibold text-dashboard-accent-teal mb-6 text-center font-orbitron">Facial Analysis Dashboard</h2>
-                        <ReportDisplay 
-                            report={analysisReport} 
-                        />
-                    </>
+        {/* MAIN 3-COLUMN DIAGNOSTIC COCKPIT */}
+        <div className="grid grid-cols-1 lg:grid-cols-[310px_1fr_325px] xl:grid-cols-[335px_1fr_360px] gap-3.5 items-stretch">
+          {/* LEFT WING: Aesthetic Rating, Gauges, Radar & Wrinkles */}
+          <HudLeftBiometrics
+            analysisReport={analysisReport}
+            isScanning={isLoadingAnalysis}
+            isEstimatingLongevity={isEstimatingLongevity}
+          />
+
+          {/* CENTER STAGE: Compact Image Dock + Active Photo/3D Scan Viewport + Bottom Telemetry */}
+          <main className="flex flex-col gap-3 min-w-0">
+            {/* Compact Single-Row "Provide Image" Dock */}
+            <div className="bg-[#070f1e]/95 border border-cyan-500/30 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-orbitron text-[11px] uppercase tracking-wider text-cyan-300 whitespace-nowrap">
+                  Provide Image:
+                </span>
+                <ImageUploader
+                  key={uploaderKey}
+                  compact
+                  onImageUpload={handleImageUpload}
+                  disabled={!modelsLoaded || isProcessingImage || isLoadingAnalysis || isFetchingRecommendations}
+                />
+                <button
+                  type="button"
+                  onClick={handleTakePhotoClick}
+                  disabled={!modelsLoaded || isProcessingImage || isLoadingAnalysis || isFetchingRecommendations}
+                  className="px-3 py-1.5 text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-100 rounded transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                    <path
+                      fillRule="evenodd"
+                      d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586l-.293-.293A2 2 0 0013.121 4H6.879a2 2 0 00-1.414.586L5.172 5H4zm10 5a3 3 0 11-6 0 3 3 0 016 0zm-9 0a1 1 0 112 0 1 1 0 01-2 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  Camera
+                </button>
+                {croppedImageElement && faceLandmarks && (
+                  <select
+                    aria-label="Landmark overlay type"
+                    className="rounded border border-cyan-500/30 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                    value={landmarkDetector}
+                    disabled={isLoadingAnalysis || isFetchingRecommendations}
+                    onChange={(event) =>
+                      setLandmarkDetector(event.target.value === 'face-api' ? 'face-api' : 'mediapipe')
+                    }
+                  >
+                    <option value="mediapipe">Dense Mesh</option>
+                    <option value="face-api">68-Point Mesh</option>
+                  </select>
                 )}
+              </div>
 
-                {isFetchingRecommendations && !analysisError && <TreatmentTechSpinner />}
-                {recommendationError && !isFetchingRecommendations && <ErrorMessage message={recommendationError} />}
-                {treatmentRecommendations && !isFetchingRecommendations && !recommendationError && analysisReport && (
-                    <div className="mt-10"> 
-                        <TreatmentRecommendationsDisplay recommendations={treatmentRecommendations} />
+              {showAnalyzeButton && (
+                <button
+                  type="button"
+                  onClick={handleAnalyze}
+                  disabled={isLoadingAnalysis || isFetchingRecommendations}
+                  className="px-4 py-1.5 bg-gradient-to-r from-cyan-500 to-teal-400 hover:from-cyan-400 hover:to-teal-300 text-slate-950 font-orbitron font-bold text-xs uppercase tracking-wider rounded shadow-[0_0_16px_rgba(0,245,212,0.35)] transition whitespace-nowrap shrink-0"
+                >
+                  Analyze &amp; Recommend
+                </button>
+              )}
+            </div>
+
+            {/* Center Framed Scan Stage (Hosts 3D Hologram when empty, or User Photo + Simulated Scan) */}
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={handleCenterDrop}
+              className="relative flex-1 bg-[#050c19]/90 border border-cyan-500/30 rounded-lg overflow-hidden flex flex-col items-center justify-center min-h-[420px] sm:min-h-[520px] p-1.5"
+            >
+              {/* Glowing HUD Corner Brackets */}
+              <span className="pointer-events-none absolute top-2.5 left-2.5 w-6 h-6 border-t-2 border-l-2 border-cyan-400/80 z-10" />
+              <span className="pointer-events-none absolute top-2.5 right-2.5 w-6 h-6 border-t-2 border-r-2 border-cyan-400/80 z-10" />
+              <span className="pointer-events-none absolute bottom-2.5 left-2.5 w-6 h-6 border-b-2 border-l-2 border-cyan-400/80 z-10" />
+              <span className="pointer-events-none absolute bottom-2.5 right-2.5 w-6 h-6 border-b-2 border-r-2 border-cyan-400/80 z-10" />
+
+              <div className="pointer-events-none absolute top-3.5 left-10 z-10 font-orbitron text-[10px] tracking-widest text-cyan-300/90 uppercase drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                AI Active Scan
+              </div>
+              <div className="pointer-events-none absolute bottom-3.5 right-10 z-10 font-orbitron text-[10px] tracking-widest text-cyan-300/85 uppercase drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                Profile: {detectedHeadGender === 'male' ? 'Male' : 'Female'}
+              </div>
+
+              {!modelsLoaded && !analysisError && (
+                <p className="text-sm text-cyan-300 animate-pulse font-orbitron">
+                  Loading face detection models...
+                </p>
+              )}
+
+              {isProcessingImage && (
+                <div className="flex flex-col items-center justify-center py-8 gap-3">
+                  <div className="w-8 h-8 border-2 border-t-teal-400 border-r-cyan-400 border-b-cyan-400 border-l-slate-700 rounded-full animate-spin" />
+                  <p className="text-sm text-cyan-200 font-orbitron">Detecting &amp; aligning face...</p>
+                </div>
+              )}
+
+              {!isProcessingImage && croppedImageElement && (
+                <div className="relative w-full flex-1 min-h-[420px] sm:min-h-[520px]">
+                  <div className="absolute inset-1.5 flex items-center justify-center">
+                    <ImageWithLandmarksCanvas
+                      image={croppedImageElement}
+                      landmarks={faceLandmarks}
+                      landmarkDetector={landmarkDetector}
+                      cropBox={cropBox}
+                      startAnimation={isAnimatingLandmarks}
+                      analysisReport={analysisReport}
+                      appError={analysisError || recommendationError}
+                      facialAnalysisCompleted={facialAnalysisCompleted}
+                    />
+                  </div>
+                  {/* Sweeping horizontal laser overlay bar during active AI scan */}
+                  {(isLoadingAnalysis || isFetchingRecommendations) && (
+                    <div className="pointer-events-none absolute inset-x-4 top-4 bottom-4 overflow-hidden z-10">
+                      <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-teal-300 to-transparent shadow-[0_0_16px_3px_rgba(0,245,212,0.85)] animate-pulse" />
                     </div>
-                )}
-            </section>
-        )}
-        
-        {showActionButtons && (
-            <div className="mt-10 pt-6 border-t-2 border-dashboard-border flex flex-col sm:flex-row flex-wrap justify-center items-center gap-4 sm:gap-6">
-                <button
-                    onClick={handleStartOver}
-                    className="px-8 py-3 bg-dashboard-accent-green hover:bg-dashboard-accent-green-dark text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-dashboard-accent-green focus:ring-opacity-50 hover:scale-105 w-full sm:w-auto font-orbitron"
-                    aria-label="Start over with a new photo"
-                >
-                    <span className="flex items-center justify-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m-15.357-2a8.001 8.001 0 0115.357-2m0 0H15" />
-                        </svg>
-                        Start Over
-                    </span>
-                </button>
-                <button
-                    onClick={handleCopyTextReport}
-                    className={`px-8 py-3 text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-opacity-50 w-full sm:w-auto font-orbitron
-                                ${isTextCopied 
-                                    ? 'bg-green-500 hover:bg-green-600 focus:ring-green-400' 
-                                    : 'bg-gradient-to-r from-dashboard-accent-pink to-purple-600 hover:from-dashboard-accent-pink-dark hover:to-purple-700 focus:ring-pink-500 hover:scale-105'
-                                }`}
-                    aria-label={isTextCopied ? "Copied Text Report!" : "Copy Text Report & Recommendations"}
-                >
-                    {isTextCopied ? (
-                        <span className="flex items-center justify-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
-                            Copied Text!
-                        </span>
-                    ) : (
-                        <span className="flex items-center justify-center">
-                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                             </svg>
-                            Copy Text Report
-                        </span>
-                    )}
-                </button>
-                 <button
-                    onClick={handleCopyHtmlReport}
-                    className={`px-8 py-3 text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-opacity-50 w-full sm:w-auto font-orbitron
-                                ${isHtmlCopied 
-                                    ? 'bg-green-500 hover:bg-green-600 focus:ring-green-400' 
-                                    : 'bg-gradient-to-r from-dashboard-accent-orange to-yellow-600 hover:from-dashboard-accent-orange-dark hover:to-yellow-700 focus:ring-orange-500 hover:scale-105'
-                                }`}
-                    aria-label={isHtmlCopied ? "Copied HTML Report!" : "Copy HTML Dashboard Report"}
-                >
-                    {isHtmlCopied ? (
-                        <span className="flex items-center justify-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
-                            Copied HTML!
-                        </span>
-                    ) : (
-                        <span className="flex items-center justify-center">
-                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                             </svg>
-                            Copy Report
-                        </span>
-                    )}
-                </button>
-                <button
-                    onClick={handleExportAsImage}
-                    disabled={isExportingImage}
-                    className={`px-8 py-3 text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-opacity-50 w-full sm:w-auto font-orbitron
-                                ${imageExportSuccess 
-                                    ? 'bg-green-500 hover:bg-green-600 focus:ring-green-400' 
-                                    : isExportingImage 
-                                        ? 'bg-gray-500 cursor-not-allowed'
-                                        : 'bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 focus:ring-cyan-500 hover:scale-105'
-                                }`}
-                    aria-label={isExportingImage ? "Exporting image..." : imageExportSuccess ? "Image exported successfully!" : "Export report as JPG image"}
-                >
-                    {isExportingImage ? (
-                        <span className="flex items-center justify-center">
-                            <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            Exporting...
-                        </span>
-                    ) : imageExportSuccess ? (
-                        <span className="flex items-center justify-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
-                            Exported!
-                        </span>
-                    ) : (
-                        <span className="flex items-center justify-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                            Export as Image
-                        </span>
-                    )}
-                </button>
+                  )}
+                </div>
+              )}
+
+              {!isProcessingImage && !croppedImageElement && modelsLoaded && (
+                <div className="relative w-full h-full flex flex-col items-center justify-center">
+                  <HolographicHeadViewport headGender={detectedHeadGender} />
+                  <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-950/75 border border-cyan-500/25 px-3 py-1 text-[11px] text-cyan-200/85">
+                    Select or drop a frontal photo to scan in center viewport
+                  </p>
+                </div>
+              )}
+
+              {/* Compact Live AI Reasoning Strip docked cleanly inside bottom of center frame when running */}
+              {(isLoadingAnalysis || isFetchingRecommendations) && liveFeedItems.length > 0 && (
+                <div className="w-full max-w-lg mt-2 z-10">
+                  <LiveAiFeed
+                    items={liveFeedItems}
+                    isActive={isLoadingAnalysis || isFetchingRecommendations}
+                    phaseTitle={isLoadingAnalysis ? 'AI Facial Analysis Running' : 'Personalizing Treatment Plan'}
+                  />
+                </div>
+              )}
+
+              {(analysisError || recommendationError) && !isLoadingAnalysis && !isFetchingRecommendations && !isProcessingImage && (
+                <div className="w-full max-w-lg mt-2 z-10">
+                  {analysisError && <ErrorMessage message={analysisError} />}
+                  {recommendationError && <ErrorMessage message={recommendationError} />}
+                </div>
+              )}
             </div>
+
+            {/* Bottom Center 3-Box Telemetry Tray (mimicking the lower HUD modules in reference) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {/* Left Bottom Readout: Core Phenotype */}
+              <div className="bg-[#070f1e]/90 border border-cyan-500/25 rounded-lg p-2.5 text-xs">
+                <div className="text-[10px] font-orbitron uppercase tracking-wider text-cyan-300/85 mb-1">
+                  Dermal Profile
+                </div>
+                <div className="space-y-1 text-[11px]">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Fitzpatrick:</span>
+                    <span className="text-slate-100 font-semibold truncate">
+                      {analysisReport?.fitzpatrickSunSafety?.estimatedFitzpatrickType || '--'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Face Shape:</span>
+                    <span className="text-slate-100 font-semibold truncate">
+                      {analysisReport?.facialFindings?.generalFaceShape || '--'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Sunburn Risk:</span>
+                    <span className="text-amber-300 font-semibold truncate">
+                      {analysisReport?.fitzpatrickSunSafety?.sunburnLikelihoodScore || '--'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Center Bottom Readout: Oscilloscope & Longevity Target */}
+              <div className="bg-[#070f1e]/90 border border-cyan-500/25 rounded-lg p-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-[10px] font-orbitron uppercase tracking-wider">
+                  <span className="text-amber-300">
+                    {isLoadingAnalysis || isFetchingRecommendations
+                      ? 'Algorithm Detecting...'
+                      : bottomDeathEstimate
+                      ? 'Longevity Projection'
+                      : 'Biometric Signal'}
+                  </span>
+                  {bottomDeathEstimate && (
+                    <span className="text-teal-300 font-bold tabular-nums">{bottomDeathEstimate.formatted}</span>
+                  )}
+                </div>
+                <svg viewBox="0 0 220 38" className="w-full h-9 mt-1 bg-slate-950/75 border border-cyan-500/15 rounded">
+                  <line x1="0" y1="19" x2="220" y2="19" stroke="rgba(56,189,248,0.18)" strokeDasharray="3 3" />
+                  <path
+                    d="M 0 19 Q 18 19, 30 14 T 55 24 T 80 8 T 105 30 T 130 10 T 155 25 T 180 15 T 205 19 L 220 19"
+                    fill="none"
+                    stroke="#00f5d4"
+                    strokeWidth="1.4"
+                  />
+                </svg>
+              </div>
+
+              {/* Right Bottom Readout: Lifestyle & Socioeconomic Visual Cues */}
+              <div className="bg-[#070f1e]/90 border border-cyan-500/25 rounded-lg p-2.5 text-xs">
+                <div className="text-[10px] font-orbitron uppercase tracking-wider text-cyan-300/85 mb-1">
+                  Visual Impression
+                </div>
+                <div className="space-y-1 text-[11px]">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Grooming:</span>
+                    <span className="text-teal-300 font-semibold truncate">
+                      {analysisReport?.additionalObservations?.groomingHabits || '--'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Wealth Cue:</span>
+                    <span className="text-cyan-200 font-semibold truncate">
+                      {analysisReport?.additionalObservations?.wealthStatusVisualCues || '--'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">Weight:</span>
+                    <span className="text-amber-300 font-semibold truncate">
+                      {analysisReport?.additionalObservations?.estimatedWeightVisual?.split(/[—–-]/)[0]?.trim() || '--'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </main>
+
+          {/* RIGHT WING: AI Treatment Recommendations */}
+          <HudRightTreatments
+            recommendations={treatmentRecommendations}
+            analysisReport={analysisReport}
+            isFetchingRecommendations={isFetchingRecommendations}
+            isScanningFace={isLoadingAnalysis}
+            onJumpToFullReport={() =>
+              document.getElementById('report-section')?.scrollIntoView({ behavior: 'smooth' })
+            }
+          />
+        </div>
+
+        {/* FULL CLASSIC DETAILED REPORT & EXPORT SECTION BELOW THE COCKPIT */}
+        {showReportSection && (
+          <div className="mt-4 rounded-lg bg-[#070f1e]/90 border border-cyan-500/25 p-5 sm:p-8 shadow-2xl">
+            <section id="report-section" aria-live="polite">
+              {isLoadingAnalysis && <LoadingSpinner />}
+              {analysisError && !isLoadingAnalysis && <ErrorMessage message={analysisError} />}
+              {analysisReport && !isLoadingAnalysis && !analysisError && (
+                <>
+                  <h2 className="text-2xl sm:text-3xl font-semibold text-dashboard-accent-teal mb-6 text-center font-orbitron">
+                    Facial Analysis Dashboard
+                  </h2>
+                  <ReportDisplay report={analysisReport} />
+                </>
+              )}
+
+              {isFetchingRecommendations && !analysisError && <TreatmentTechSpinner />}
+              {recommendationError && !isFetchingRecommendations && <ErrorMessage message={recommendationError} />}
+              {treatmentRecommendations && !isFetchingRecommendations && !recommendationError && analysisReport && (
+                <div className="mt-10">
+                  <TreatmentRecommendationsDisplay recommendations={treatmentRecommendations} />
+                </div>
+              )}
+            </section>
+
+            {showActionButtons && (
+              <div className="mt-10 pt-6 border-t-2 border-dashboard-border flex flex-col sm:flex-row flex-wrap justify-center items-center gap-4 sm:gap-6">
+                <button
+                  onClick={handleStartOver}
+                  className="px-8 py-3 bg-dashboard-accent-green hover:bg-dashboard-accent-green-dark text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out hover:scale-105 w-full sm:w-auto font-orbitron"
+                >
+                  Start Over
+                </button>
+                <button
+                  onClick={handleCopyTextReport}
+                  className={`px-8 py-3 text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out w-full sm:w-auto font-orbitron ${
+                    isTextCopied
+                      ? 'bg-green-500 hover:bg-green-600'
+                      : 'bg-gradient-to-r from-dashboard-accent-pink to-purple-600 hover:from-dashboard-accent-pink-dark hover:to-purple-700 hover:scale-105'
+                  }`}
+                >
+                  {isTextCopied ? 'Copied Text!' : 'Copy Text Report'}
+                </button>
+                <button
+                  onClick={handleCopyHtmlReport}
+                  className={`px-8 py-3 text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out w-full sm:w-auto font-orbitron ${
+                    isHtmlCopied
+                      ? 'bg-green-500 hover:bg-green-600'
+                      : 'bg-gradient-to-r from-dashboard-accent-orange to-yellow-600 hover:from-dashboard-accent-orange-dark hover:to-yellow-700 hover:scale-105'
+                  }`}
+                >
+                  {isHtmlCopied ? 'Copied HTML!' : 'Copy Report'}
+                </button>
+                <button
+                  onClick={handleExportAsImage}
+                  disabled={isExportingImage}
+                  className={`px-8 py-3 text-white font-semibold rounded-lg shadow-md transition-all duration-200 ease-in-out w-full sm:w-auto font-orbitron ${
+                    imageExportSuccess
+                      ? 'bg-green-500 hover:bg-green-600'
+                      : isExportingImage
+                      ? 'bg-gray-500 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 hover:scale-105'
+                  }`}
+                >
+                  {isExportingImage ? 'Exporting...' : imageExportSuccess ? 'Exported!' : 'Export as Image'}
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
-      </main>
-      
-      <div className="w-full max-w-4xl mt-12">
         <Disclaimer />
-      </div>
 
-      <footer className="w-full max-w-4xl mt-12 text-center text-dashboard-text-secondary text-xs bg-slate-800/50 backdrop-blur-md rounded-xl p-4 shadow-lg border border-dashboard-border">
-        <p>&copy; {new Date().getFullYear()} Botox Oahu AI Facial Analysis. For informational purposes only.</p>
-         <p>Face detection powered by face-api.js &amp; MediaPipe. AI Analysis by Gemini or Local LM Studio.</p>
-      </footer>
+        <footer className="w-full text-center text-slate-400 text-xs bg-[#070f1e]/85 rounded-lg p-3 border border-cyan-500/20">
+          <p>&copy; {new Date().getFullYear()} Botox Oahu AI Facial Analysis. For informational purposes only.</p>
+          <p>Face detection powered by face-api.js &amp; MediaPipe. AI Analysis by Cloud Gemini or Local LM Studio.</p>
+        </footer>
+      </div>
     </div>
   );
 };
 
 export default App;
-;

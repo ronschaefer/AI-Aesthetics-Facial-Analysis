@@ -10,7 +10,7 @@ import {
     AdditionalObservations,
     OverallSummary
 } from '../types';
-import { parseScoreValue, ParsedScore, parseFacialAge, parseLifeExpectancyRemaining, getWrinkleProminenceColorHex } from '../utils'; 
+import { parseScoreValue, ParsedScore, parseFacialAge, parseLifeExpectancyRemaining, computeEstimatedAgeOfDeath, getCertaintyLevelLabel, getWrinkleProminenceColorHex } from '../utils'; 
 
 interface ReportDisplayProps {
   report: AnalysisReport;
@@ -113,7 +113,7 @@ const Gauge: React.FC<{
             fill="var(--dashboard-accent-teal)"
           />
           <circle
-            className={accentColorClass}
+            className={`${accentColorClass} gauge-color-pulse`}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={currentOffset}
@@ -167,21 +167,26 @@ const Gauge: React.FC<{
   );
 };
 
-const MiniGauge: React.FC<{ score: ParsedScore; title: string; className?: string; barColorHexOverride?: string }> = ({ score, title, className, barColorHexOverride }) => {
+const MiniGauge: React.FC<{ score: ParsedScore; title: string; className?: string; barColorHexOverride?: string; tierLabel?: 'Low' | 'Medium' | 'High' }> = ({ score, title, className, barColorHexOverride, tierLabel }) => {
   const { value, max, isHigherBetter } = score;
   const percentage = max === 0 ? 0 : (value / max) * 100; 
   const barColorClass = barColorHexOverride ? '' : getScoreColorClass(value, max, isHigherBetter, 'bg');
   const barStyle = barColorHexOverride ? { backgroundColor: barColorHexOverride } : {};
+  const tierColorClass =
+    tierLabel === 'High' ? 'text-green-400' : tierLabel === 'Medium' ? 'text-yellow-400' : 'text-red-400';
   
   return (
     <div className={`flex flex-col ${className}`}>
       <div className="flex justify-between items-baseline mb-1">
-        <span className="text-xs font-semibold text-dashboard-text-secondary uppercase tracking-wider">{title}</span>
+        <span className="text-xs font-semibold text-dashboard-text-secondary uppercase tracking-wider">
+          {title}
+          {tierLabel && <span className={`ml-1.5 font-bold ${tierColorClass}`}>({tierLabel})</span>}
+        </span>
         <span className={`text-sm font-bold gauge-text text-dashboard-accent-teal`}>{score.label}</span> 
       </div>
       <div className="w-full bg-dashboard-border rounded-full h-2.5">
         <div
-          className={`${barColorClass} h-2.5 rounded-full transition-all duration-1000 ease-out`}
+          className={`${barColorClass} h-2.5 rounded-full transition-all duration-1000 ease-out gauge-color-pulse`}
           style={{ width: `${Math.max(2,percentage)}%`, ...barStyle }} 
           role="progressbar"
           aria-valuenow={value}
@@ -233,7 +238,7 @@ const WrinkleBarChart: React.FC<{ wrinkles: WrinklesFineLinesDetailed }> = ({ wr
             <span className="text-xs text-dashboard-text-secondary w-1/4 pr-2 text-right">{item.name}</span>
             <div className="w-3/4 bg-dashboard-border rounded-sm h-4 flex items-center">
                 <div
-                className={`h-full rounded-sm transition-all duration-1000 ease-out flex items-center justify-center text-center w-full`} 
+                className={`h-full rounded-sm transition-all duration-1000 ease-out flex items-center justify-center text-center w-full gauge-color-pulse`} 
                 style={{ width: `${Math.max(2,(item.score.value / maxValue) * 100)}%`, backgroundColor: barColorHex }} 
                 >
                 </div>
@@ -360,7 +365,14 @@ const SpeculativeDeductionItem: React.FC<{
                     <p className={`text-sm ${accentColorClass} mt-0.5`}>{value}</p>
                 </div>
             </div>
-            {certaintyScore && <MiniGauge score={certaintyScore} title="Certainty" className="mt-1" />}
+            {certaintyScore && (
+              <MiniGauge
+                score={certaintyScore}
+                title="Certainty"
+                tierLabel={getCertaintyLevelLabel(certaintyScore)}
+                className="mt-1"
+              />
+            )}
         </div>
     );
 };
@@ -397,6 +409,7 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
   const formatObservationLabel = (key: string): string => {
     if (key === 'estimatedLifeExpectancy') return "Longevity";
     if (key === 'genderPresentationVisualScale') return "Gender";
+    if (key === 'estimatedWeightVisual') return "Weight Estimate";
     return key
       .replace(/([A-Z])/g, ' $1') 
       .replace(/^./, (str) => str.toUpperCase()) 
@@ -686,15 +699,26 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
                     {orderedSpeculativeDeductions.map((obs) => {
                         if (obs.key === 'estimatedLifeExpectancy') {
+                            const ageOfDeath = computeEstimatedAgeOfDeath(parsedFacialAgeNum, obs.value);
+                            const certParsed = obs.certaintyValue
+                              ? parseScoreValue(obs.certaintyValue, 0, 100, `${formatObservationLabel(obs.key)} Certainty`)
+                              : null;
                             return (
                                 <div key={obs.key} className="py-2 px-1 border-b border-dashboard-border/50 sm:col-span-1"> {/* Ensure it takes one column */}
                                     <div className="flex justify-between items-start">
                                         <div className="flex-grow">
                                             <h5 className="text-xs font-semibold text-dashboard-text-secondary uppercase tracking-wider">{formatObservationLabel(obs.key)}</h5>
                                             <p className={`text-sm ${obs.key === 'estimatedLifeExpectancy' ? 'text-dashboard-accent-blue' : 'text-dashboard-text'} mt-0.5`}>{obs.value}</p>
-                                             {parsedFacialAgeNum !== null && (
-                                                <p className="text-xs text-dashboard-text-secondary mt-0.5">Facial Age: {parsedFacialAgeNum.toFixed(0)} yrs</p>
-                                            )}
+                                            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 mt-1">
+                                              {parsedFacialAgeNum !== null && (
+                                                <p className="text-xs text-dashboard-text-secondary">Facial Age: {parsedFacialAgeNum.toFixed(0)} yrs</p>
+                                              )}
+                                              {ageOfDeath && (
+                                                <p className="text-sm font-bold text-dashboard-accent-teal gauge-text">
+                                                  Est. Age of Death: {ageOfDeath.formatted}
+                                                </p>
+                                              )}
+                                            </div>
                                         </div>
                                     </div>
                                     {obs.longevityData && (
@@ -702,10 +726,11 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
                                             <LongevityBarGraph yearsLived={obs.longevityData.lived} yearsRemaining={obs.longevityData.remaining} className="w-full" />
                                         </div>
                                     )}
-                                    {obs.certaintyValue && (
+                                    {certParsed && (
                                         <MiniGauge 
-                                            score={parseScoreValue(obs.certaintyValue, 0, 100, `${formatObservationLabel(obs.key)} Certainty`)} 
+                                            score={certParsed} 
                                             title="Certainty" 
+                                            tierLabel={getCertaintyLevelLabel(certParsed)}
                                             className="mt-1" 
                                         />
                                     )}

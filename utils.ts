@@ -78,6 +78,82 @@ export const parseLifeExpectancyRemaining = (expectancyString: string | undefine
     return null;
 };
 
+export interface EstimatedAgeOfDeath {
+  avgAge: number;
+  margin: number;
+  minAge: number;
+  maxAge: number;
+  formatted: string;
+}
+
+export const computeEstimatedAgeOfDeath = (
+  facialAgeYears: number | null,
+  expectancyString: string | undefined | null
+): EstimatedAgeOfDeath | null => {
+  if (facialAgeYears === null || !Number.isFinite(facialAgeYears) || facialAgeYears <= 0) {
+    return null;
+  }
+
+  // Priority 1: Explicit "Est. Age of/at Death: XX +/- Y years" or "XX ± Y years"
+  const explicitDeathMatch = expectancyString?.match(/Est\.?\s*Age\s*(?:of|at)\s*Death:\s*(\d+(?:\.\d+)?)\s*(?:\+\/-|±)\s*(\d+(?:\.\d+)?)/i);
+  if (explicitDeathMatch) {
+    const avgAge = Math.round(parseFloat(explicitDeathMatch[1]));
+    const margin = Math.max(1, Math.round(parseFloat(explicitDeathMatch[2])));
+    return {
+      avgAge,
+      margin,
+      minAge: avgAge - margin,
+      maxAge: avgAge + margin,
+      formatted: `${avgAge} +/- ${margin} years`,
+    };
+  }
+
+  // Priority 2: Explicit "Est. Age of/at Death: MIN-MAX years" range
+  const explicitRangeMatch = expectancyString?.match(/Est\.?\s*Age\s*(?:of|at)\s*Death:\s*(\d+(?:\.\d+)?)\s*[-–to]+\s*(\d+(?:\.\d+)?)/i);
+  if (explicitRangeMatch) {
+    const minVal = parseFloat(explicitRangeMatch[1]);
+    const maxVal = parseFloat(explicitRangeMatch[2]);
+    const avgAge = Math.round((minVal + maxVal) / 2);
+    const margin = Math.max(1, Math.round(Math.abs(maxVal - minVal) / 2));
+    return {
+      avgAge,
+      margin,
+      minAge: avgAge - margin,
+      maxAge: avgAge + margin,
+      formatted: `${avgAge} +/- ${margin} years`,
+    };
+  }
+
+  const remaining = parseLifeExpectancyRemaining(expectancyString);
+  if (!remaining) return null;
+
+  const avgAge = Math.round(facialAgeYears + remaining.avg);
+  const minRaw = Math.round(facialAgeYears + remaining.min);
+  const maxRaw = Math.round(facialAgeYears + remaining.max);
+  const halfSpan = Math.round((maxRaw - minRaw) / 2);
+
+  // Check if any +/- margin was mentioned anywhere else in the string
+  const anyMarginMatch = expectancyString?.match(/(?:\+\/-|±)\s*(\d+(?:\.\d+)?)/);
+  const parsedAnyMargin = anyMarginMatch ? Math.max(1, Math.round(parseFloat(anyMarginMatch[1]))) : null;
+  const margin = halfSpan > 0 ? halfSpan : parsedAnyMargin ?? Math.max(2, Math.round(remaining.avg * 0.12));
+
+  return {
+    avgAge,
+    margin,
+    minAge: avgAge - margin,
+    maxAge: avgAge + margin,
+    formatted: `${avgAge} +/- ${margin} years`,
+  };
+};
+
+export const getCertaintyLevelLabel = (score: ParsedScore | null | undefined): 'Low' | 'Medium' | 'High' => {
+  if (!score || !Number.isFinite(score.value)) return 'Low';
+  const pct = score.max > 0 ? (score.value / score.max) * 100 : score.value;
+  if (pct >= 70) return 'High';
+  if (pct >= 40) return 'Medium';
+  return 'Low';
+};
+
 
 export const parseScoreValue = (scoreString: string | undefined | null, defaultVal = 0, defaultMax = 100, scoreTitleHint?: string): ParsedScore => {
   if (!scoreString) return { value: defaultVal, max: defaultMax, label: 'N/A', originalString: 'N/A', isHigherBetter: defaultMax === 100 };
@@ -227,15 +303,26 @@ export const getWrinkleProminenceColorHex = (value: number, max: number): string
 };
 
 
-export const generateHtmlMiniGauge = (title: string, score: ParsedScore, valueTextColor?: string, barColorHexOverride?: string): string => {
+export const generateHtmlMiniGauge = (
+  title: string,
+  score: ParsedScore,
+  valueTextColor?: string,
+  barColorHexOverride?: string,
+  tierLabel?: 'Low' | 'Medium' | 'High'
+): string => {
     const percentage = score.max === 0 ? 0 : (score.value / score.max) * 100;
     const barColorHex = barColorHexOverride || getScoreHexColor(score);
     const finalValueTextColor = valueTextColor || '#00f5d4'; 
+    const tierBadgeColor =
+      tierLabel === 'High' ? '#22c55e' : tierLabel === 'Medium' ? '#eab308' : '#f87171';
+    const tierMarkup = tierLabel
+      ? ` <span style="color: ${tierBadgeColor}; font-weight: 700;">(${tierLabel.toUpperCase()})</span>`
+      : '';
 
     return `
       <div style="margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
-          <span style="font-size: 0.75rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">${title}</span>
+          <span style="font-size: 0.75rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">${title}${tierMarkup}</span>
           <span style="font-size: 0.875rem; font-weight: bold; color: ${finalValueTextColor}; font-family: 'Orbitron', sans-serif;">${score.label}</span>
         </div>
         <div style="width: 100%; background-color: #334155; border-radius: 9999px; height: 0.625rem;">
