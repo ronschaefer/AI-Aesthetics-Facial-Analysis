@@ -76,27 +76,6 @@
     background-color: #0f172a; 
     color: #cbd5e1; /* Tailwind: slate-300 */
   }
-  #video-bg-wrapper { 
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    overflow: hidden; 
-    z-index: -1; 
-    opacity: 0.2; /* Further dimmed video background */
-  }
-  #video-bg { 
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 100vw; 
-    height: calc(100vw * 9 / 16); 
-    min-height: 100vh; 
-    min-width: calc(100vh * 16 / 9); 
-    border: none; 
-  }
 
   .animated-gradient-text {
     background-image: linear-gradient(to right, #00f5d4, #60a5fa, #ff8c00, #32cd32, #ff69b4, #00f5d4);
@@ -188,15 +167,6 @@
 <link rel="stylesheet" href="/index.css">
 </head>
   <body class="bg-dashboard-bg text-dashboard-text font-rajdhani">
-    <div id="video-bg-wrapper">
-      <iframe
-        id="video-bg"
-        src="https://www.youtube.com/embed/EchehdweBJM?autoplay=1&mute=1&loop=1&playlist=EchehdweBJM&controls=0&showinfo=0&modestbranding=1&iv_load_policy=3&playsinline=1"
-        allow="autoplay; encrypted-media;"
-        allowfullscreen
-        title="Background Video">
-      </iframe>
-    </div>
     <div id="root"></div>
     <script src="/face-mesh/face_mesh.js"></script>
     <script type="module" src="/index.tsx"></script>

@@ -15,6 +15,7 @@ import Disclaimer from './components/Disclaimer';
 import ImageWithLandmarksCanvas from './components/ImageWithLandmarksCanvas'; 
 import TreatmentRecommendationsDisplay from './components/TreatmentRecommendationsDisplay';
 import TreatmentTechSpinner from './components/TreatmentTechSpinner';
+import AmbientScanBackground from './components/AmbientScanBackground';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/';
 
@@ -241,16 +242,6 @@ const App: React.FC = () => {
         setImageBase64(null); setFaceLandmarks(null); setCropBox(null);
       } finally {
         setIsProcessingImage(false);
-        if (sourceName === "Captured Photo") {
-          const videoFrame = document.getElementById('video-bg') as HTMLIFrameElement | null;
-          if (videoFrame) {
-            const originalSrc = videoFrame.getAttribute('src'); 
-            if (originalSrc) {
-              videoFrame.src = ''; 
-              videoFrame.src = originalSrc; 
-            }
-          }
-        }
       }
     };
     image.onerror = () => {
@@ -1086,7 +1077,8 @@ const App: React.FC = () => {
 
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 flex flex-col items-center">
+    <div className="relative min-h-screen p-4 sm:p-8 flex flex-col items-center">
+      <AmbientScanBackground />
       <input 
         type="file" 
         accept="image/*" 

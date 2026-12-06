@@ -66,6 +66,10 @@ for (const triangle of canonical.triangles) {
   }
 }
 
+export function getCanonicalFacePoints(): Point[] {
+  return uvByLandmark.map(({x, y}) => ({x, y: 1 - y}));
+}
+
 // Corresponding vertices on the same features in the 468- and 68-point models.
 const rim468 = [127, 234, 132, 58, 172, 136, 150, 176, 152, 400, 379, 365, 397, 288, 361, 454, 356];
 const bridge468 = [168, 6, 197, 1, 98, 97, 2, 326, 327];
