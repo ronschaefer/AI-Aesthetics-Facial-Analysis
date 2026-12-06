@@ -10,7 +10,7 @@ import {
     AdditionalObservations,
     OverallSummary
 } from '../types';
-import { parseScoreValue, ParsedScore, parseFacialAge, parseLifeExpectancyRemaining, computeEstimatedAgeOfDeath, getCertaintyLevelLabel, getWrinkleProminenceColorHex } from '../utils'; 
+import { parseScoreValue, ParsedScore, parseFacialAge, parseLifeExpectancyRemaining, computeEstimatedAgeOfDeath, getCertaintyLevelLabel, getWrinkleProminenceColorHex, getScoreHexColor, getScoreGradientStops } from '../utils'; 
 
 interface ReportDisplayProps {
   report: AnalysisReport;
@@ -89,7 +89,9 @@ const Gauge: React.FC<{
 
   const currentOffset = circumference - (animatedValue / (max === 0 ? 1 : max)) * circumference; 
   const displayPercentage = Math.round((animatedValue / (max === 0 ? 1 : max)) * 100);
-  const accentColorClass = getScoreColorClass(value, max, isHigherBetter, 'text');
+  const accentHex = getScoreHexColor(score);
+  const accentStops = getScoreGradientStops(accentHex);
+  const gradId = React.useId().replace(/:/g, '');
   const backgroundCircleRadius = size * 0.35; 
   
   return (
@@ -97,6 +99,19 @@ const Gauge: React.FC<{
       {title && <h4 className="text-sm font-semibold text-dashboard-text-secondary mb-1 font-rajdhani uppercase">{title}</h4>}
       <div className="relative" style={{ width: size, height: size }}>
         <svg className="w-full h-full" viewBox={`0 0 ${size} ${size}`}>
+          <defs>
+            <linearGradient id={`rep-grad-${gradId}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={accentStops.from}>
+                <animate attributeName="stop-color" values={`${accentStops.from};${accentStops.to};${accentStops.from}`} dur="3.4s" repeatCount="indefinite" />
+              </stop>
+              <stop offset="50%" stopColor={accentStops.mid}>
+                <animate attributeName="stop-color" values={`${accentStops.mid};${accentStops.from};${accentStops.mid}`} dur="3.4s" repeatCount="indefinite" />
+              </stop>
+              <stop offset="100%" stopColor={accentStops.to}>
+                <animate attributeName="stop-color" values={`${accentStops.to};${accentStops.mid};${accentStops.to}`} dur="3.4s" repeatCount="indefinite" />
+              </stop>
+            </linearGradient>
+          </defs>
           <circle
             className="text-dashboard-border"
             strokeWidth={strokeWidth}
@@ -113,12 +128,12 @@ const Gauge: React.FC<{
             fill="var(--dashboard-accent-teal)"
           />
           <circle
-            className={`${accentColorClass} gauge-color-pulse`}
+            className="gauge-color-pulse"
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={currentOffset}
             strokeLinecap="round"
-            stroke="currentColor"
+            stroke={`url(#rep-grad-${gradId})`}
             fill="transparent"
             r={radius}
             cx={size / 2}
@@ -170,8 +185,12 @@ const Gauge: React.FC<{
 const MiniGauge: React.FC<{ score: ParsedScore; title: string; className?: string; barColorHexOverride?: string; tierLabel?: 'Low' | 'Medium' | 'High' }> = ({ score, title, className, barColorHexOverride, tierLabel }) => {
   const { value, max, isHigherBetter } = score;
   const percentage = max === 0 ? 0 : (value / max) * 100; 
-  const barColorClass = barColorHexOverride ? '' : getScoreColorClass(value, max, isHigherBetter, 'bg');
-  const barStyle = barColorHexOverride ? { backgroundColor: barColorHexOverride } : {};
+  const baseHex = barColorHexOverride || getScoreHexColor(score);
+  const stops = getScoreGradientStops(baseHex);
+  const barStyle = {
+    backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
+    backgroundSize: '220% 100%',
+  };
   const tierColorClass =
     tierLabel === 'High' ? 'text-green-400' : tierLabel === 'Medium' ? 'text-yellow-400' : 'text-red-400';
   
@@ -184,9 +203,9 @@ const MiniGauge: React.FC<{ score: ParsedScore; title: string; className?: strin
         </span>
         <span className={`text-sm font-bold gauge-text text-dashboard-accent-teal`}>{score.label}</span> 
       </div>
-      <div className="w-full bg-dashboard-border rounded-full h-2.5">
+      <div className="w-full bg-dashboard-border rounded-full h-2.5 overflow-hidden">
         <div
-          className={`${barColorClass} h-2.5 rounded-full transition-all duration-1000 ease-out gauge-color-pulse`}
+          className="h-2.5 rounded-full transition-all duration-1000 ease-out gauge-color-pulse"
           style={{ width: `${Math.max(2,percentage)}%`, ...barStyle }} 
           role="progressbar"
           aria-valuenow={value}
@@ -233,13 +252,18 @@ const WrinkleBarChart: React.FC<{ wrinkles: WrinklesFineLinesDetailed }> = ({ wr
     <div className="space-y-3">
       {wrinkleData.map((item) => {
         const barColorHex = getWrinkleProminenceColorHex(item.score.value, item.score.max);
+        const stops = getScoreGradientStops(barColorHex);
         return (
             <div key={item.name} className="flex items-center" aria-label={`${item.name} prominence: ${item.score.originalString}`}>
             <span className="text-xs text-dashboard-text-secondary w-1/4 pr-2 text-right">{item.name}</span>
-            <div className="w-3/4 bg-dashboard-border rounded-sm h-4 flex items-center">
+            <div className="w-3/4 bg-dashboard-border rounded-sm h-4 flex items-center overflow-hidden">
                 <div
-                className={`h-full rounded-sm transition-all duration-1000 ease-out flex items-center justify-center text-center w-full gauge-color-pulse`} 
-                style={{ width: `${Math.max(2,(item.score.value / maxValue) * 100)}%`, backgroundColor: barColorHex }} 
+                className="h-full rounded-sm transition-all duration-1000 ease-out flex items-center justify-center text-center w-full gauge-color-pulse"
+                style={{
+                  width: `${Math.max(2,(item.score.value / maxValue) * 100)}%`,
+                  backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
+                  backgroundSize: '220% 100%',
+                }} 
                 >
                 </div>
             </div>

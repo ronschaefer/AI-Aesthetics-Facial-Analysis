@@ -2,6 +2,7 @@ import React from 'react';
 import { AnalysisReport } from '../types';
 import {
   computeEstimatedAgeOfDeath,
+  getScoreGradientStops,
   getScoreHexColor,
   getWrinkleProminenceColorHex,
   parseFacialAge,
@@ -15,24 +16,26 @@ interface HudLeftBiometricsProps {
   isEstimatingLongevity?: boolean;
 }
 
-const SemiCircularArc: React.FC<{
+const SemiCircularArc = ({
+  pct,
+  displayValue,
+  label,
+  subLeft,
+  subRight,
+  accentFrom = '#0ea5e9',
+  accentMid = '#38bdf8',
+  accentTo = '#00f5d4',
+  size = 116,
+}: {
   pct: number | null;
   displayValue: string;
   label: string;
   subLeft?: string;
   subRight?: string;
   accentFrom?: string;
+  accentMid?: string;
   accentTo?: string;
   size?: number;
-}> = ({
-  pct,
-  displayValue,
-  label,
-  subLeft,
-  subRight,
-  accentFrom = '#38bdf8',
-  accentTo = '#38bdf8',
-  size = 116,
 }) => {
   const id = React.useId().replace(/:/g, '');
   const r = size * 0.38;
@@ -61,8 +64,15 @@ const SemiCircularArc: React.FC<{
       <svg width={size} height={size * 0.72} viewBox={`0 0 ${size} ${size * 0.72}`} className="overflow-visible">
         <defs>
           <linearGradient id={`grad-${id}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={accentFrom} />
-            <stop offset="100%" stopColor={accentTo} />
+            <stop offset="0%" stopColor={accentFrom}>
+              <animate attributeName="stop-color" values={`${accentFrom};${accentTo};${accentFrom}`} dur="3.4s" repeatCount="indefinite" />
+            </stop>
+            <stop offset="50%" stopColor={accentMid}>
+              <animate attributeName="stop-color" values={`${accentMid};${accentFrom};${accentMid}`} dur="3.4s" repeatCount="indefinite" />
+            </stop>
+            <stop offset="100%" stopColor={accentTo}>
+              <animate attributeName="stop-color" values={`${accentTo};${accentMid};${accentTo}`} dur="3.4s" repeatCount="indefinite" />
+            </stop>
           </linearGradient>
         </defs>
         <path
@@ -225,6 +235,8 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
   const youthPct = youthMetric?.pct ?? null;
   const aesColor = aesMetric ? getScoreHexColor(aesMetric.parsed) : '#38bdf8';
   const youthColor = youthMetric ? getScoreHexColor(youthMetric.parsed) : '#38bdf8';
+  const aesStops = getScoreGradientStops(aesColor);
+  const youthStops = getScoreGradientStops(youthColor);
 
   const facialAgeNum = parseFacialAge(analysisReport?.overallSummary?.estimatedFacialAge);
   const deathEstimate = computeEstimatedAgeOfDeath(
@@ -295,8 +307,9 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
               label="Aesthetics"
               subLeft="Score"
               subRight={aesPct !== null ? 'Verified' : 'Pending'}
-              accentFrom={aesColor}
-              accentTo={aesColor}
+              accentFrom={aesStops.from}
+              accentMid={aesStops.mid}
+              accentTo={aesStops.to}
             />
           </div>
 
@@ -321,8 +334,9 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
               label="Youth Index"
               subLeft="Vitality"
               subRight={youthPct !== null ? 'Verified' : 'Pending'}
-              accentFrom={youthColor}
-              accentTo={youthColor}
+              accentFrom={youthStops.from}
+              accentMid={youthStops.mid}
+              accentTo={youthStops.to}
             />
           </div>
         </div>
@@ -331,6 +345,7 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
           {metricRows.map((row) => {
             const pct = row.metric?.pct ?? null;
             const barColor = row.metric ? getScoreHexColor(row.metric.parsed) : '#38bdf8';
+            const stops = getScoreGradientStops(barColor);
             return (
               <div key={row.label}>
                 <div className="flex items-center justify-between text-xs mb-1">
@@ -344,12 +359,11 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
                 </div>
                 <div className="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-700 ease-out gauge-color-pulse ${
-                      isScanning && pct === null ? 'bg-cyan-500/50 w-1/2' : ''
-                    }`}
+                    className="h-full rounded-full transition-all duration-700 ease-out gauge-color-pulse"
                     style={{
                       width: pct !== null ? `${pct}%` : isScanning ? '55%' : '8%',
-                      backgroundColor: pct !== null ? barColor : 'rgba(56, 189, 248, 0.35)',
+                      backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
+                      backgroundSize: '220% 100%',
                     }}
                   />
                 </div>
@@ -393,7 +407,8 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
             const parsed = rawProminence ? parseScoreValue(rawProminence, 0, 5, zone.hint) : null;
             const hasScore = parsed && parsed.originalString.toLowerCase() !== 'n/a';
             const barPct = hasScore ? Math.max(4, Math.min(100, (parsed.value / (parsed.max || 5)) * 100)) : isScanning ? 40 : 6;
-            const barHex = hasScore ? getWrinkleProminenceColorHex(parsed.value, parsed.max || 5) : 'rgba(56, 189, 248, 0.35)';
+            const barHex = hasScore ? getWrinkleProminenceColorHex(parsed.value, parsed.max || 5) : '#38bdf8';
+            const stops = getScoreGradientStops(barHex);
             return (
               <div key={zone.name} title={zone.detail?.visualDescription || zone.name}>
                 <div className="flex items-center justify-between text-[11px] mb-0.5 gap-2">
@@ -410,7 +425,8 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
                     className="h-full rounded-full transition-all duration-700 ease-out gauge-color-pulse"
                     style={{
                       width: `${barPct}%`,
-                      backgroundColor: barHex,
+                      backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
+                      backgroundSize: '220% 100%',
                     }}
                   />
                 </div>

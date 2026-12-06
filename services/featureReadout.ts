@@ -1,4 +1,4 @@
-import { getScoreHexColor } from '../utils';
+import { getScoreGradientStops, getScoreHexColor } from '../utils';
 
 type Point = { x: number; y: number };
 
@@ -213,12 +213,23 @@ export function drawScanGauge(
     ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Active progress arc colored from getScoreHexColor + subtle color pulse
+    // Active progress arc colored from getScoreGradientStops + pulsing gradient sweep
+    const stops = getScoreGradientStops(baseHex);
+    const wave = Math.sin((age / 1800) * Math.PI * 2);
+    const gx1 = centerX - ringRadius * Math.cos(wave * 0.8);
+    const gy1 = centerY - ringRadius * Math.sin(wave * 0.8);
+    const gx2 = centerX + ringRadius * Math.cos(wave * 0.8);
+    const gy2 = centerY + ringRadius * Math.sin(wave * 0.8);
+    const arcGrad = ctx.createLinearGradient(gx1, gy1, gx2, gy2);
+    arcGrad.addColorStop(0, pulseHslFromHex(stops.from, age));
+    arcGrad.addColorStop(0.5, pulseHslFromHex(stops.mid, age + 600));
+    arcGrad.addColorStop(1, pulseHslFromHex(stops.to, age + 1200));
+
     ctx.lineCap = 'round';
     ctx.lineWidth = strokeWidth;
-    ctx.strokeStyle = pulsedColor;
+    ctx.strokeStyle = arcGrad;
     ctx.shadowColor = pulsedColor;
-    ctx.shadowBlur = panelWidth * 0.055;
+    ctx.shadowBlur = panelWidth * 0.065;
     ctx.beginPath();
     ctx.arc(centerX, centerY, ringRadius, startAngle, endAngle);
     ctx.stroke();

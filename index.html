@@ -145,15 +145,54 @@
 
   @keyframes gaugeColorPulse {
     0%, 100% {
-      filter: hue-rotate(-10deg) saturate(1) brightness(0.98);
+      background-position: 0% 50%;
+      filter: hue-rotate(-8deg) saturate(1.02) brightness(0.97);
     }
     50% {
-      filter: hue-rotate(14deg) saturate(1.24) brightness(1.16);
+      background-position: 100% 50%;
+      filter: hue-rotate(12deg) saturate(1.28) brightness(1.16);
     }
   }
   .gauge-color-pulse {
-    animation: gaugeColorPulse 3.6s ease-in-out infinite;
-    will-change: filter;
+    animation: gaugeColorPulse 3.4s ease-in-out infinite;
+    will-change: background-position, filter;
+  }
+
+  @keyframes longevityWaveScroll {
+    0% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(-220px);
+    }
+  }
+  .longevity-wave-track {
+    animation: longevityWaveScroll 3.8s linear infinite;
+    will-change: transform;
+  }
+  .longevity-wave-track-fast {
+    animation: longevityWaveScroll 1.7s linear infinite;
+    will-change: transform;
+  }
+  @keyframes longevityBeamSweep {
+    0% {
+      transform: translateX(-24px);
+      opacity: 0;
+    }
+    15% {
+      opacity: 0.9;
+    }
+    85% {
+      opacity: 0.9;
+    }
+    100% {
+      transform: translateX(224px);
+      opacity: 0;
+    }
+  }
+  .longevity-beam {
+    animation: longevityBeamSweep 2.9s ease-in-out infinite;
+    will-change: transform, opacity;
   }
 
   /* Dashboard Specific Styles */

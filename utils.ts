@@ -302,6 +302,23 @@ export const getWrinkleProminenceColorHex = (value: number, max: number): string
   return '#ef4444'; 
 };
 
+export const getScoreGradientStops = (hex: string): { from: string; mid: string; to: string } => {
+  switch (hex.toLowerCase()) {
+    case '#22c55e':
+      return { from: '#10b981', mid: '#22c55e', to: '#2dd4bf' };
+    case '#60a5fa':
+      return { from: '#3b82f6', mid: '#60a5fa', to: '#00f5d4' };
+    case '#eab308':
+      return { from: '#f59e0b', mid: '#eab308', to: '#fde047' };
+    case '#ff8c00':
+      return { from: '#ea580c', mid: '#ff8c00', to: '#fbbf24' };
+    case '#ef4444':
+      return { from: '#dc2626', mid: '#ef4444', to: '#fb7185' };
+    default:
+      return { from: '#0ea5e9', mid: hex, to: '#00f5d4' };
+  }
+};
+
 
 export const generateHtmlMiniGauge = (
   title: string,

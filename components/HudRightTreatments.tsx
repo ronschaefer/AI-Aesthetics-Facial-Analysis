@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AnalysisReport, TreatmentRecommendationReport, PrimaryRecommendation } from '../types';
-import { getCertaintyLevelLabel, getScoreHexColor, parseScoreValue } from '../utils';
+import { getCertaintyLevelLabel, getScoreGradientStops, getScoreHexColor, parseScoreValue } from '../utils';
 
 interface HudRightTreatmentsProps {
   recommendations: TreatmentRecommendationReport | null;
@@ -140,6 +140,7 @@ const HudRightTreatments: React.FC<HudRightTreatmentsProps> = ({
                   originalString: `${matchPct}%`,
                   isHigherBetter: true,
                 });
+                const barStops = getScoreGradientStops(barColor);
                 return (
                   <div
                     key={idx}
@@ -172,7 +173,8 @@ const HudRightTreatments: React.FC<HudRightTreatmentsProps> = ({
                             className="h-full rounded-full gauge-color-pulse"
                             style={{
                               width: `${matchPct}%`,
-                              backgroundColor: barColor,
+                              backgroundImage: `linear-gradient(90deg, ${barStops.from}, ${barStops.mid}, ${barStops.to}, ${barStops.from})`,
+                              backgroundSize: '220% 100%',
                             }}
                           />
                         </div>

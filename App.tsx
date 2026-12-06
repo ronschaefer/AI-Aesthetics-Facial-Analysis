@@ -1617,24 +1617,61 @@ const App: React.FC = () => {
               <div className="bg-[#070f1e]/90 border border-cyan-500/25 rounded-lg p-2.5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-[10px] font-orbitron uppercase tracking-wider">
                   <span className="text-amber-300">
-                    {isLoadingAnalysis || isFetchingRecommendations
+                    {isLoadingAnalysis || isEstimatingLongevity || isFetchingRecommendations
                       ? 'Algorithm Detecting...'
                       : bottomDeathEstimate
                       ? 'Longevity Projection'
                       : 'Biometric Signal'}
                   </span>
-                  {bottomDeathEstimate && (
+                  {bottomDeathEstimate ? (
                     <span className="text-teal-300 font-bold tabular-nums">{bottomDeathEstimate.formatted}</span>
-                  )}
+                  ) : isEstimatingLongevity ? (
+                    <span className="text-cyan-300 font-semibold animate-pulse">Estimating...</span>
+                  ) : null}
                 </div>
-                <svg viewBox="0 0 220 38" className="w-full h-9 mt-1 bg-slate-950/75 border border-cyan-500/15 rounded">
+                <svg viewBox="0 0 220 38" className="w-full h-9 mt-1 bg-slate-950/75 border border-cyan-500/15 rounded overflow-hidden">
+                  <defs>
+                    <linearGradient id="longevityWaveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#38bdf8" />
+                      <stop offset="50%" stopColor="#00f5d4" />
+                      <stop offset="100%" stopColor="#f59e0b" />
+                    </linearGradient>
+                    <linearGradient id="longevityAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stopColor="rgba(0, 245, 212, 0.28)" />
+                      <stop offset="100%" stopColor="rgba(0, 245, 212, 0.0)" />
+                    </linearGradient>
+                    <linearGradient id="longevityBeamGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="rgba(0, 245, 212, 0)" />
+                      <stop offset="50%" stopColor="rgba(0, 245, 212, 0.35)" />
+                      <stop offset="100%" stopColor="rgba(0, 245, 212, 0)" />
+                    </linearGradient>
+                  </defs>
                   <line x1="0" y1="19" x2="220" y2="19" stroke="rgba(56,189,248,0.18)" strokeDasharray="3 3" />
-                  <path
-                    d="M 0 19 Q 18 19, 30 14 T 55 24 T 80 8 T 105 30 T 130 10 T 155 25 T 180 15 T 205 19 L 220 19"
-                    fill="none"
-                    stroke="#00f5d4"
-                    strokeWidth="1.4"
-                  />
+                  <g
+                    className={
+                      isLoadingAnalysis || isEstimatingLongevity || isFetchingRecommendations
+                        ? 'longevity-wave-track-fast'
+                        : 'longevity-wave-track'
+                    }
+                  >
+                    <path
+                      d="M 0 19 Q 18 19, 30 14 T 55 24 T 80 8 T 105 30 T 130 10 T 155 25 T 180 15 T 205 19 L 220 19 Q 238 19, 250 14 T 275 24 T 300 8 T 325 30 T 350 10 T 375 25 T 400 15 T 425 19 L 440 19 L 440 38 L 0 38 Z"
+                      fill="url(#longevityAreaGrad)"
+                    />
+                    <path
+                      d="M 0 21 Q 22 14, 44 21 T 88 21 T 132 15 T 176 23 T 220 21 Q 242 14, 264 21 T 308 21 T 352 15 T 396 23 T 440 21"
+                      fill="none"
+                      stroke="rgba(56, 189, 248, 0.45)"
+                      strokeWidth="1"
+                    />
+                    <path
+                      d="M 0 19 Q 18 19, 30 14 T 55 24 T 80 8 T 105 30 T 130 10 T 155 25 T 180 15 T 205 19 L 220 19 Q 238 19, 250 14 T 275 24 T 300 8 T 325 30 T 350 10 T 375 25 T 400 15 T 425 19 L 440 19"
+                      fill="none"
+                      stroke="url(#longevityWaveGrad)"
+                      strokeWidth="1.6"
+                    />
+                  </g>
+                  <rect x="0" y="0" width="24" height="38" fill="url(#longevityBeamGrad)" className="longevity-beam" />
                 </svg>
               </div>
 
