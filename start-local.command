@@ -13,8 +13,8 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ ! -d "node_modules" ]; then
-  echo "Installing dependencies for the first time..."
+if [ ! -f "node_modules/three/package.json" ]; then
+  echo "Installing or updating dependencies..."
   npm install || {
     echo "Failed to install dependencies."
     read -r -p "Press Enter to close..."
