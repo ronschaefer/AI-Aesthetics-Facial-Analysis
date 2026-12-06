@@ -41,10 +41,10 @@ function pulseHslFromHex(hex: string, elapsedMs: number): string {
     else if (max === g) h = ((b - r) / d + 2) / 6;
     else h = ((r - g) / d + 4) / 6;
   }
-  const wave = Math.sin((elapsedMs / 3600) * Math.PI * 2);
-  const hueDeg = (h * 360 + wave * 12 + 360) % 360;
-  const satPct = Math.round(clamp(s * 100 + wave * 8, 25, 100));
-  const lightPct = Math.round(clamp(l * 100 + wave * 5, 25, 85));
+  const wave = Math.sin((elapsedMs / 4400) * Math.PI * 2);
+  const hueDeg = (h * 360 + wave * 4 + 360) % 360;
+  const satPct = Math.round(clamp(s * 100 + wave * 4, 30, 98));
+  const lightPct = Math.round(clamp(l * 100 + wave * 4, 28, 78));
   return `hsl(${hueDeg.toFixed(1)}, ${satPct}%, ${lightPct}%)`;
 }
 
@@ -198,6 +198,19 @@ export function drawScanGauge(
     ctx.fillText(metric.label.toUpperCase(), centerX, y + panelHeight * 0.115, panelWidth * 0.94);
     ctx.restore();
 
+    // Outer dashed calibration halo rotating gently around dial
+    ctx.save();
+    const outerRot = ((age % 14000) / 14000) * Math.PI * 2;
+    ctx.translate(centerX, centerY);
+    ctx.rotate(outerRot);
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.38)';
+    ctx.lineWidth = Math.max(1, panelWidth * 0.012);
+    ctx.setLineDash([panelWidth * 0.035, panelWidth * 0.045]);
+    ctx.beginPath();
+    ctx.arc(0, 0, ringRadius * 1.19, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
     // Translucent track ring matching circular gauge
     ctx.save();
     ctx.lineWidth = strokeWidth;
@@ -208,28 +221,30 @@ export function drawScanGauge(
 
     // Translucent teal inner disc (portrait remains visible underneath)
     const innerRadius = ringRadius * 0.72;
-    ctx.fillStyle = 'rgba(0, 245, 212, 0.34)';
+    ctx.fillStyle = 'rgba(13, 148, 136, 0.34)';
     ctx.beginPath();
     ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Active progress arc colored from getScoreGradientStops + pulsing gradient sweep
+    // Active progress arc with angular wave traveling around the circle circumference
     const stops = getScoreGradientStops(baseHex);
-    const wave = Math.sin((age / 1800) * Math.PI * 2);
-    const gx1 = centerX - ringRadius * Math.cos(wave * 0.8);
-    const gy1 = centerY - ringRadius * Math.sin(wave * 0.8);
-    const gx2 = centerX + ringRadius * Math.cos(wave * 0.8);
-    const gy2 = centerY + ringRadius * Math.sin(wave * 0.8);
-    const arcGrad = ctx.createLinearGradient(gx1, gy1, gx2, gy2);
-    arcGrad.addColorStop(0, pulseHslFromHex(stops.from, age));
-    arcGrad.addColorStop(0.5, pulseHslFromHex(stops.mid, age + 600));
-    arcGrad.addColorStop(1, pulseHslFromHex(stops.to, age + 1200));
+    const angularPhase = ((age % 3800) / 3800) * Math.PI * 2;
+    let arcStrokeStyle: string | CanvasGradient = pulsedColor;
+    if (typeof ctx.createConicGradient === 'function') {
+      const conic = ctx.createConicGradient(startAngle + angularPhase, centerX, centerY);
+      conic.addColorStop(0, stops.from);
+      conic.addColorStop(0.22, stops.mid);
+      conic.addColorStop(0.45, stops.crest);
+      conic.addColorStop(0.72, stops.to);
+      conic.addColorStop(1, stops.from);
+      arcStrokeStyle = conic;
+    }
 
     ctx.lineCap = 'round';
     ctx.lineWidth = strokeWidth;
-    ctx.strokeStyle = arcGrad;
+    ctx.strokeStyle = arcStrokeStyle;
     ctx.shadowColor = pulsedColor;
-    ctx.shadowBlur = panelWidth * 0.065;
+    ctx.shadowBlur = panelWidth * 0.03;
     ctx.beginPath();
     ctx.arc(centerX, centerY, ringRadius, startAngle, endAngle);
     ctx.stroke();

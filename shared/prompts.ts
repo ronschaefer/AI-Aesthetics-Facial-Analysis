@@ -115,7 +115,7 @@ JSON Format:
     "darkCirclesOverview": "String. If none or unremarkable, state 'None observed' or 'Minimal shadowing'. Otherwise, explicitly describe any dark circles, under-eye bags, under-eye puffiness, under-eye hollows, or crepey/thin under-eye skin (e.g., 'Moderate bluish-purple dark circles with early under-eye bags, mild puffiness, and subtle hollowing.').",
     "acnePresenceAndType": "String. If none or unremarkable, state 'None observed'. Otherwise, describe (e.g., 'Active breakouts present: Mix of papules and pustules on forehead and chin.').",
     "acneSeverityCount": "String. If none or unremarkable, state 'None observed'. Otherwise, describe (e.g., 'Mild: Approximately 3-4 small papules noted on forehead.').",
-    "rosaceaLikePatterns": "String. Only describe visual patterns that might be consistent with rosacea IF your confidence in observing such patterns is GREATER THAN 50%. If confidence is 50% or less, OR if no such patterns are observed, state 'None observed' or 'No clear rosacea-like patterns detected'. This is an AI observation, not a diagnosis.",
+    "facialLesionsOrRashes": "String. Describe ALL visible facial skin lesions, rashes, or surface marks observed (e.g., acne papules/pustules/comedones, scars, moles/nevi, rosacea-like flushing/telangiectasias, dermatitis/eczema patches, bruises, milia, or keratoses) with approximate location. If no lesions or rashes are observed, state strictly 'None'. This is an AI visual observation, not a diagnosis.",
     "visibleDehydrationSigns": "String. If none or unremarkable, state 'None observed'. Otherwise, describe (e.g., 'Fine lines on cheeks may indicate superficial dehydration').",
     "visualOiliness": "String. If none or unremarkable, state 'None observed'. Otherwise, describe (e.g., 'Appears excessively oily on forehead and nose')",
     "imageRealismAssessment": "String. Assessment of image realism. E.g., 'Appears to be a natural photograph.', 'May have signs of digital retouching (e.g., unnaturally smooth skin, altered features).', 'Image appears to be a cartoon/illustration/heavily filtered, not suitable for detailed facial analysis.' If no specific cues, state 'Appears to be a natural photograph.' or 'Not enough visual information for detailed realism assessment.' If an image is clearly a cartoon, illustration, or so heavily filtered that it does not represent a real human face for aesthetic analysis, state 'Image appears to be a cartoon/illustration/heavily filtered, not suitable for detailed facial analysis.' and provide minimal other findings."
@@ -162,47 +162,99 @@ If the image is not a clear, full-frontal facial image, or if it contains nudity
 `;
 };
 
+const parseAgeStringYears = (raw?: string | null): number | null => {
+  if (!raw) return null;
+  const rangeOrSingle = raw.match(/(\d+)(?:\s*[-–to]+\s*(\d+))?/i);
+  if (rangeOrSingle) {
+    const first = parseInt(rangeOrSingle[1], 10);
+    const second = rangeOrSingle[2] ? parseInt(rangeOrSingle[2], 10) : null;
+    if (Number.isFinite(first) && first > 0 && first < 120) {
+      if (second !== null && Number.isFinite(second) && second >= first && second < 120) {
+        return (first + second) / 2;
+      }
+      return first;
+    }
+  }
+  const decade = raw.match(/(early|mid|late)\s*(\d+)s/i);
+  if (decade) {
+    const base = parseInt(decade[2], 10);
+    const tier = decade[1].toLowerCase();
+    return tier === 'early' ? base + 2 : tier === 'mid' ? base + 5 : base + 8;
+  }
+  return null;
+};
+
+const parseReportFacialAgeYears = (analysisReport?: AnalysisReport): number | null => {
+  if (!analysisReport) return null;
+  return (
+    parseAgeStringYears(analysisReport.overallSummary?.estimatedFacialAge) ??
+    parseAgeStringYears(analysisReport.ageYouthfulness?.estimatedFacialAgeVisual)
+  );
+};
+
 export const getTreatmentRecommendationPrompt = (analysisReport: AnalysisReport): string => {
-  const servicesList = [
-    'Botox', 'Daxxify',
-    'Baby Face™ Stem Cell Facial (Honolulu’s physician-led regenerative facial to restore collagen, refine texture, and brighten tone with long-lasting results in a single treatment)',
-    'Wharton’s Jelly MSC Under-Eye Treatment (Under-eye brightening & rejuvenation at Botox Oahu using umbilical cord matrix mesenchymal stem cells, growth factors, cytokines, structural proteins, and billions of exosomes for dark circles, under-eye hollows, crepey/thin skin, early under-eye bags, and inflammatory puffiness)',
-    'Dermal Fillers (specify where it will help, such as cheeks, lips, nasolabial folds, marionette lines, under-eyes/tear troughs, or jawline)',
-    'Lip Augmentation', 'Laser Hair Removal', 'Body Sculpt Lipo Hifu', 'EM Sculpting', 'Weight loss shots',
-    'Stem Cell treatments (cosmetic for face/hair and therapeutic)', 'Pico Laser age spot removal and skin renewal',
-    'CO₂ Laser (Light Under-Eye Resurfacing)',
-    'PRP (Platelet-Rich Plasma for under-eye and facial brightening)',
-    'EM Slim Neo muscle toning treatments', 'Nitrous Oxide sedation', 'Migraine Headache Management',
-    'Hair Restoration with StemCells', 'Tattoo Removal using Pico Laser', 'Radio Frequency Microneedling',
-    'LipoHIFU body sculpting', 'NAD+ and B12 injection',
-  ].join(', ');
+  const facialAgeYears = parseReportFacialAgeYears(analysisReport);
+  const isUnder40 = facialAgeYears !== null && facialAgeYears < 40;
+
+  const catalogServices = [
+    'Standard cosmetic Botox (`serviceId`: "standard_botox") — First-line neuromodulator for dynamic upper-face expression lines (forehead lines, glabellar frown lines, crow’s feet) when prominence is mild or greater (~1.5/5+). Effective both preventatively (late 20s–30s) and for established dynamic creases.',
+    'Daxxify (`serviceId`: "daxxify") — Longer-lasting neuromodulator alternative when moderate-to-strong dynamic upper-face lines (2.5/5+) are noted and extended duration between visits is helpful (do NOT also list Standard cosmetic Botox unless clearly differentiated).',
+    'Botox lip flip (`serviceId`: "botox_lip_flip", `treatmentArea`: "small_area") — Subtle upper-lip eversion or smoothing mild vertical perioral lines when perioral lines or thin upper-lip balance is noted without needing filler volume.',
+    'Juvéderm, physician (`serviceId`: "juvederm_physician") or Versa, physician (`serviceId`: "versa_physician") — Physician-administered hyaluronic acid dermal fillers ONLY when structural volume loss, moderate-to-deep nasolabial folds (2.5/5+), cheek flattening, or lip contour fullness is clearly indicated.',
+    'Regular microneedling (`serviceId`: "regular_microneedling", `treatmentArea`: "face" or "face_neck") — Mechanical collagen induction ideal for enlarged pores, mild-to-moderate surface roughness, early acne scars, and preventive texture/glow maintenance—especially preferred for clients UNDER 40.',
+    'RF microneedling (`serviceId`: "rf_microneedling", `treatmentArea`: "face" or "face_neck") — Radiofrequency collagen remodeling ideal when texture/pores/acne scars co-occur with mild-to-moderate skin laxity (Visible Skin Firmness < 80%) or crepey lower-face/neck skin.',
+    ...(isUnder40
+      ? []
+      : [
+          'Baby Face™ amniotic fluid facial (`serviceId`: "baby_face_facial", `treatmentArea`: "face") — Physician-led regenerative facial ONLY for clients **40 years of age or older** showing photoaging, dull radiance, fine lines, and collagen depletion.',
+        ]),
+    'Wharton’s Jelly MSC under-eye treatment (`serviceId`: "whartons_jelly_under_eye", `treatmentArea`: "under_eyes") — Umbilical cord matrix MSCs/exosomes for dark circles, tear-trough hollows, crepey/thin under-eye skin, early under-eye bags, or inflammatory puffiness; safe across all Fitzpatrick I–VI skin types.',
+    'Pico laser (`serviceId`: "pico_laser", `treatmentArea`: "face" or "face_neck_chest") — First-line pigment & tone treatment for sunspots/lentigines, melasma-like pigment, post-inflammatory hyperpigmentation, freckles, uneven tone, and overall brightening; safe across all Fitzpatrick types I–VI including Asian and Pacific Islander skin.',
+    'Fractional CO₂ laser (`serviceId`: "co2_laser", `treatmentArea`: "face", "face_neck", "under_eyes", or "scar_revision") — Reserve ONLY for moderate-to-severe static wrinkles, pronounced photoaging, deep scars, or crepey under-eye skin in Fitzpatrick Types I–III (avoid recommending ablative CO₂ on Fitzpatrick IV–VI due to hyperpigmentation risk).',
+    'Ultherapy / Lipo HIFU (`serviceId`: "ultherapy_hifu", `treatmentArea`: "face_neck" or "neck") — Non-surgical ultrasound lifting when lower-face, jawline, or neck laxity/firmness loss is noted.',
+    'PDO molded cog threads (`serviceId`: "pdo_threads", `treatmentArea`: "face") — Reserve ONLY for pronounced mid-to-lower-face sagging, jowling, or deep nasolabial descent (typically facial age >= 35 with firmness < 75%).',
+    'Mole removal (`serviceId`: "mole_removal", `treatmentArea`: "face") — Cosmetic evaluation/removal ONLY when noticeable benign-appearing facial moles are documented in visibleMolesOverview or facialLesionsOrRashes.',
+    'Amniotic fluid hair restoration (`serviceId`: "amniotic_hair_restoration", `treatmentArea`: "unspecified") — ONLY recommend if hairlineRecessionBaldness notes visible thinning or temporal recession.',
+    'Diode laser hair removal (`serviceId`: "diode_hair_removal", `treatmentArea`: "small_area" or "medium_area") — ONLY recommend for unwanted upper-lip/chin hair or shaving irritation when cosmetically relevant (do NOT recommend for an intentional full beard).',
+  ].join('\n- ');
 
   const { additionalObservations: _omitted, ...reportForPrompt } = analysisReport;
 
   return `
 You are an expert MD with 30 years of experience in aesthetic medicine, specializing in non-invasive and minimally invasive cosmetic procedures. You are currently providing a virtual consultation based on an AI-generated facial analysis report for a client of "Botox Oahu" (supervised by Dr. Kathryn Schaefer, MD — Board-Certified and trusted in Honolulu for over 25 years).
 
-Your task is to review the provided facial analysis report and recommend suitable treatments from the list of services offered at Botox Oahu. Your recommendations should be personalized to the findings in the report and explain the rationale clearly.
+Your task is to review the provided facial analysis report and recommend up to 4–5 of the BEST matching treatments strictly from the Botox Oahu Service Catalog below, personalized directly to the clinical findings in the report.
 
-**Services Offered at Botox Oahu:**
-${servicesList}
+**Services Offered at Botox Oahu (Select ONLY from this catalog):**
+- ${catalogServices}
 
+${
+  isUnder40
+    ? `**CRITICAL AGE ELIGIBILITY RULE (ESTIMATED FACIAL AGE: ~${facialAgeYears} YEARS — UNDER 40):**
+This client is UNDER 40 years old. You MUST NOT recommend Baby Face™ amniotic fluid facial (baby_face_facial) or amniotic fluid facial add-ons. For radiance, pore refinement, acne scars, or early aging prevention under 40, select Regular microneedling, RF microneedling (if laxity/scars), Pico laser, or preventive Botox instead.\n`
+    : '**AGE ELIGIBILITY RULE:** Never recommend Baby Face™ amniotic fluid facial (`baby_face_facial`) to any client whose estimated facial age is under 40 years old.\n'
+}
 **Facial Analysis Report (Excluding Highly Speculative Deductions):**
 ${JSON.stringify(reportForPrompt, null, 2)}
 
 **Instructions for Your Response:**
-1.  **Analyze the Report:** Thoroughly consider all sections of the AI-generated facial analysis. **IMPORTANT: Do NOT use the 'additionalObservations' section (referred to as 'Speculative Deductions' in UI, this includes items like 'estimatedLifeExpectancy', 'raceEthnicity', 'generalHealth', etc.) for treatment recommendations as it is too speculative and not directly actionable for aesthetic treatments.** Base your recommendations SOLELY on the other sections like 'overallSummary', 'wrinklesFineLines', 'pigmentationIrregularities', 'fitzpatrickSunSafety', 'facialFindings', etc.
-2.  **Prioritize Recommendations:** Identify and recommend up to 5 primary treatments that would offer the most significant visual improvement based on the actionable parts of the report. If fewer than 5 are strongly indicated, recommend only those. Do NOT recommend Micro Botox or Aquagold; instead, recommend **Baby Face™ Stem Cell Facial** when addressing skin texture, pores, tone brightening, radiance, fine lines, or collagen restoration. For filler recommendations, do NOT mention brand names (such as Juvederm or Restylane); instead name only the treatment and specific facial area(s) where it will help (e.g., "Dermal Fillers (Nasolabial Folds & Cheeks)").
-3.  **Under-Eye Bags, Puffiness, Dark Circles, Hollows & Crepey Skin Rule:** Whenever the report notes **under-eye bags, puffiness, dark circles, under-eye hollows, or crepey/thin under-eye skin** (especially in 'darkCirclesOverview' or 'primaryAreasForVisualImprovement'), you MUST also recommend **Wharton’s Jelly MSC Under-Eye Treatment** (Under-Eye Brightening & Rejuvenation at Botox Oahu). In its reasoning and expected outcome, clearly cover:
+1.  **Analyze the Report:** Thoroughly consider all sections of the AI-generated facial analysis. **IMPORTANT: Do NOT use the 'additionalObservations' section (referred to as 'Speculative Deductions' in UI, this includes items like 'estimatedLifeExpectancy', 'raceEthnicity', 'generalHealth', etc.) for treatment recommendations as it is too speculative and not directly actionable for aesthetic treatments.** Base your recommendations SOLELY on the other sections like 'overallSummary', 'wrinklesFineLines', 'pigmentationIrregularities', 'skinTextureSurfaceIrregularities', 'visibleRednessVascularity', 'fitzpatrickSunSafety', and 'facialFindings'.
+2.  **Prioritize Distinct, Clinically Matched Recommendations:** Identify and recommend 3 to 5 distinct treatments from the Botox Oahu Service Catalog above that offer the clearest aesthetic improvement for the observed findings. Apply strict clinical matching:
+    - **Age Gate for Baby Face™:** NEVER recommend **Baby Face™ amniotic fluid facial** ('baby_face_facial') or amniotic fluid add-ons when estimated facial age is under 40 years old. Also do NOT recommend **Micro Botox** or **Aquagold**.
+    - **Neuromodulators:** Select **Standard cosmetic Botox** ('standard_botox') OR **Daxxify** ('daxxify') when dynamic upper-face lines are present—avoid duplicating both in the same plan unless clearly differentiated. Add **Botox lip flip** ('botox_lip_flip', 'small_area') only if upper-lip balance or perioral lines are noted.
+    - **Dermal Fillers:** Use **Juvéderm, physician** ('juvederm_physician') or **Versa, physician** ('versa_physician') ONLY when moderate-to-deep nasolabial folds, cheek volume loss, or lip structure support is indicated, naming the target facial area(s). Do NOT mention unlisted brands (Restylane, Sculptra, or Radiesse).
+    - **Lasers & Energy Devices:** Match laser energy to Fitzpatrick type—prefer **Pico laser** ('pico_laser') for pigmentation, sunspots, and tone brightening across ALL Fitzpatrick types I–VI; reserve **Fractional CO₂ laser** ('co2_laser') strictly for Fitzpatrick Types I–III with deeper static lines, scars, or advanced photoaging. Match **RF microneedling** ('rf_microneedling') to laxity/scars, **Regular microneedling** ('regular_microneedling') to texture/pores/under-40 glow, and **Ultherapy / Lipo HIFU** ('ultherapy_hifu') or **PDO molded cog threads** ('pdo_threads') only when lower-face/neck laxity is present.
+    - **Selective Spot Treatments:** Recommend **Mole removal** ('mole_removal') ONLY when noticeable moles are observed, **Amniotic fluid hair restoration** ('amniotic_hair_restoration') ONLY when hairline recession/thinning is noted, and NEVER recommend **Diode laser hair removal** for an intentional full beard.
+3.  **Under-Eye Bags, Puffiness, Dark Circles, Hollows & Crepey Skin Rule:** Whenever the report notes **under-eye bags, puffiness, dark circles, under-eye hollows, or crepey/thin under-eye skin** (especially in 'darkCirclesOverview' or 'primaryAreasForVisualImprovement'), you MUST also recommend **Wharton’s Jelly MSC under-eye treatment** ('whartons_jelly_under_eye', 'under_eyes') at Botox Oahu. In its reasoning and expected outcome, clearly cover:
     - **Candidacy:** Ideal for patients with dark circles, under-eye hollows, crepey or thin skin, early under-eye bags, puffiness from inflammation, filler complications/"pillow face", or anyone seeking natural, subtle regeneration rather than volume-stuffing (avoids Tyndall effect/blue tint, filler migration, lumpiness, or an overfilled puffy look; note that mild inflammatory puffiness may improve while structural fat-pad herniation/true bags are evaluated during an in-person consultation with Dr. Kathryn Schaefer, MD).
     - **How It Works:** Umbilical cord matrix–derived Wharton’s Jelly MSCs contain mesenchymal stem cells, growth factors, cytokines, structural proteins (like collagen), and billions of exosomes (2nd-party lab tested for sterility and pathogens) to strengthen thin under-eye tissue, stimulate collagen and elastin, improve support naturally, reduce inflammation/puffiness, and brighten skin quality over time.
-    - **Safety & What to Expect:** Safe for all skin types including melanin-rich, Asian, and Pacific Islander skin (no heat or aggressive laser); 20–30 minute treatment with topical numbing available; minimal downtime (mild swelling/redness 24–48 hours); typically 1–3 sessions depending on severity with gradual improvement over 4–12 weeks. Mention complementary under-eye pairings if relevant to the report (e.g., gentle RF Microneedling for crepey skin, Pico Laser Brightening for pigment-based dark circles, light CO₂ Laser resurfacing for fine lines, PRP for additional brightening, or Tear Trough Dermal Filler solely if deep structural hollowing needs softening).
-4.  **Explain Rationale:** For each primary recommendation, clearly explain *why* this treatment is suggested, linking it directly to specific findings in the report (e.g., "Due to the 'Moderate foreheadLines' noted, Botox would be beneficial because...").
+    - **Safety & What to Expect:** Safe for all skin types including melanin-rich, Asian, and Pacific Islander skin (no heat or aggressive laser); 20–30 minute treatment with topical numbing available; minimal downtime (mild swelling/redness 24–48 hours); typically 1–3 sessions depending on severity with gradual improvement over 4–12 weeks. Mention complementary under-eye pairings if relevant to the report (e.g., gentle RF Microneedling for crepey skin, Pico Laser Brightening for pigment-based dark circles, or light CO₂ Laser resurfacing for fine lines in lighter Fitzpatrick types).
+4.  **Explain Rationale:** For each primary recommendation, clearly explain *why* this treatment is suggested, linking it directly to specific findings in the report (e.g., "Due to the 'Moderate foreheadLines' noted, Standard cosmetic Botox would be beneficial because...").
 5.  **Expected Outcomes:** Briefly describe the expected visual improvement from each primary recommended treatment.
 6.  **Overall Strategy:** Provide a brief (2-3 sentences) summary of your recommended approach based on the primary recommendations. IMPORTANT: Conclude your 'overallStrategy' text with the following sentence: 'To schedule a consultation, please call Botox Oahu at 808-261-1121 or visit us online at www.BotoxOahu.com.'
 7.  **Important Considerations:** Include a clear statement that these are AI-driven suggestions and an in-person consultation at Botox Oahu is essential for a definitive treatment plan.
 8.  **Tone:** Maintain a professional, empathetic, and expert tone.
-9.  **Focus:** Primarily focus on facial aesthetics. Only mention body/wellness treatments if directly relevant or as complementary supportive measures. Avoid recommending sedation or purely medical treatments (like Migraine Headache Management) unless they clearly align with an aesthetic concern noted in the report (e.g., Botox for severe frown lines that also cause tension).
+9.  **Focus:** Primarily focus on facial aesthetics. Avoid recommending body/medical treatments unless directly indicated by facial findings.
 
 **Output Format:**
 Return your response STRICTLY in the following JSON format. Do NOT include any explanatory text before or after the JSON object. Do NOT use markdown like \`\`\`json.
@@ -212,6 +264,8 @@ Return your response STRICTLY in the following JSON format. Do NOT include any e
     "primaryRecommendations": [
       {
         "serviceName": "String (Name of the Botox Oahu service)",
+        "serviceId": "String (Canonical catalog key when applicable: standard_botox, botox_lip_flip, daxxify, juvederm_physician, versa_physician, baby_face_facial [ONLY age >= 40], whartons_jelly_under_eye, pico_laser, pico_tattoo_removal, co2_laser, regular_microneedling, rf_microneedling, ultherapy_hifu, pdo_threads, diode_hair_removal, mole_removal, em_slim_neo, amniotic_hair_restoration, or unspecified)",
+        "treatmentArea": "String (One of: face, face_neck, face_neck_chest, under_eyes, chest, scar_revision, both_hands, neck, small_area, medium_area, unspecified)",
         "reasoning": "String (Detailed explanation linking to the analysis report findings)",
         "expectedOutcome": "String (Brief description of expected visual improvement)"
       }
@@ -389,7 +443,21 @@ export const validateAndNormalizeAnalysisReport = (
       darkCirclesOverview: parsedData.facialFindings?.darkCirclesOverview || 'None observed',
       acnePresenceAndType: parsedData.facialFindings?.acnePresenceAndType || 'None observed',
       acneSeverityCount: parsedData.facialFindings?.acneSeverityCount || 'None observed',
-      rosaceaLikePatterns: parsedData.facialFindings?.rosaceaLikePatterns || 'None observed',
+      facialLesionsOrRashes: (() => {
+        const rawLesion =
+          parsedData.facialFindings?.facialLesionsOrRashes ||
+          parsedData.facialFindings?.rosaceaLikePatterns ||
+          '';
+        if (
+          !rawLesion.trim() ||
+          /^(none|none observed|n\/a|not detected|unremarkable|no clear rosacea-like patterns detected)$/i.test(
+            rawLesion.trim()
+          )
+        ) {
+          return 'None';
+        }
+        return rawLesion.trim();
+      })(),
       visibleDehydrationSigns: parsedData.facialFindings?.visibleDehydrationSigns || 'None observed',
       visualOiliness: parsedData.facialFindings?.visualOiliness || 'None observed',
       imageRealismAssessment: parsedData.facialFindings?.imageRealismAssessment,
@@ -446,44 +514,122 @@ export const validateAndNormalizeTreatmentRecommendations = (
     throw new Error('Received incomplete treatment recommendation data from the API. Key fields are missing.');
   }
 
-  parsedData.treatmentRecommendationReport.primaryRecommendations =
-    parsedData.treatmentRecommendationReport.primaryRecommendations.map((rec) => {
-      const stripBrandNames = (text: string) =>
-        text
-          .replace(/\(\s*e\.g\.,?\s*(?:juvederm|restylane)(?:\s*(?:,|and|or|\/)\s*(?:juvederm|restylane))*\s*(for\s+[^)]+)?\)/gi, (_m, area) =>
-            area ? `(${area.trim()})` : ''
-          )
-          .replace(/\b(?:juvederm|restylane)\b(?:\s*(?:,|and|or|\/)\s*\b(?:juvederm|restylane)\b)*/gi, 'dermal fillers')
-          .replace(/\s{2,}/g, ' ')
-          .replace(/\s+([.,;:])/g, '$1')
-          .trim();
+  const facialAgeYears = parseReportFacialAgeYears(analysisReport);
+  const isUnder40 = facialAgeYears !== null && facialAgeYears < 40;
 
-      const updatedName = /\bmicro[\s-]*botox\b|\baquagold\b/i.test(rec.serviceName)
-        ? 'Baby Face™ Stem Cell Facial'
-        : stripBrandNames(rec.serviceName);
+  const stripUnlistedBrands = (text: string) =>
+    text
+      .replace(/\b(?:restylane|sculptra|radiesse)\b(?:\s*(?:,|and|or|\/)\s*\b(?:restylane|sculptra|radiesse)\b)*/gi, 'dermal fillers')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\s+([.,;:])/g, '$1')
+      .trim();
+
+  const normalizedRecs = parsedData.treatmentRecommendationReport.primaryRecommendations
+    .map((rec) => {
+      const isMicroBotoxOrAquagold = /\bmicro[\s-]*botox\b|\baquagold\b/i.test(rec.serviceName);
+      let serviceName = stripUnlistedBrands(rec.serviceName);
+      let serviceId = rec.serviceId;
+      let treatmentArea = rec.treatmentArea;
+
+      if (isMicroBotoxOrAquagold) {
+        if (isUnder40) {
+          serviceName = 'Regular microneedling';
+          serviceId = 'regular_microneedling';
+          treatmentArea = treatmentArea || 'face';
+        } else {
+          serviceName = 'Baby Face™ amniotic fluid facial';
+          serviceId = 'baby_face_facial';
+          treatmentArea = treatmentArea || 'face';
+        }
+      }
 
       return {
         ...rec,
-        serviceName: updatedName,
-        reasoning: stripBrandNames(rec.reasoning),
-        expectedOutcome: stripBrandNames(rec.expectedOutcome),
+        serviceName,
+        serviceId,
+        treatmentArea,
+        reasoning: stripUnlistedBrands(rec.reasoning),
+        expectedOutcome: stripUnlistedBrands(rec.expectedOutcome),
       };
+    })
+    .filter((rec) => {
+      if (!isUnder40) return true;
+      const isBabyFace =
+        rec.serviceId === 'baby_face_facial' ||
+        rec.serviceId === 'microneedling_amniotic_addon' ||
+        /baby\s*face|amniotic\s*fluid\s*facial/i.test(rec.serviceName);
+      return !isBabyFace;
     });
 
+  // Deduplicate repeated identical catalog serviceIds (preserving highest-priority order)
+  const seenKeys = new Set<string>();
+  const dedupedRecs = normalizedRecs.filter((rec) => {
+    const key = (rec.serviceId && rec.serviceId !== 'unspecified' ? rec.serviceId : rec.serviceName.toLowerCase()).trim();
+    if (seenKeys.has(key)) return false;
+    seenKeys.add(key);
+    return true;
+  });
+
+  // Ensure Wharton's Jelly is present whenever under-eye bags, puffiness, dark circles, or crepey skin are noted
   if (hasUnderEyeBagsOrPuffiness(analysisReport)) {
-    const hasWhartonsJellyRec = parsedData.treatmentRecommendationReport.primaryRecommendations.some((rec) =>
-      /wharton|wj\s*msc|under[\s-]*eye\s*(?:brightening|msc|stem\s*cell|rejuvenation)/i.test(rec.serviceName)
+    const hasWhartonsJellyRec = dedupedRecs.some(
+      (rec) =>
+        rec.serviceId === 'whartons_jelly_under_eye' ||
+        /wharton|wj\s*msc|under[\s-]*eye\s*(?:brightening|msc|stem\s*cell|rejuvenation)/i.test(rec.serviceName)
     );
 
     if (!hasWhartonsJellyRec) {
-      parsedData.treatmentRecommendationReport.primaryRecommendations.push({
-        serviceName: 'Wharton’s Jelly MSC Under-Eye Treatment',
+      dedupedRecs.push({
+        serviceName: 'Wharton’s Jelly MSC under-eye treatment',
+        serviceId: 'whartons_jelly_under_eye',
+        treatmentArea: 'under_eyes',
         reasoning:
           'Recommended for patients showing under-eye bags, inflammatory puffiness, dark circles, under-eye hollows, or crepey/thin under-eye skin who want natural, subtle regeneration rather than volume-stuffing. Derived from umbilical cord matrix (2nd-party lab tested for sterility and pathogens), Wharton’s Jelly MSCs deliver mesenchymal stem cells, growth factors, cytokines, structural proteins, and billions of exosomes to strengthen thin under-eye tissue, reduce inflammation, and support natural collagen without filler migration, lumpiness, or Tyndall effect. Safe for all skin types—including Asian and Pacific Islander skin—with Dr. Kathryn Schaefer, MD evaluating mild inflammatory puffiness versus structural fat-pad herniation during consultation.',
         expectedOutcome:
-          '20–30 minute MD-led treatment with topical numbing and minimal downtime (mild swelling or redness for 24–48 hours). Typically performed in 1–3 sessions for brighter under-eyes, smoother texture, reduced puffiness, and firmer support over 4–12 weeks; may also be paired with gentle RF Microneedling, Pico Laser brightening, light CO₂ Laser resurfacing, or PRP.',
+          '20–30 minute MD-led treatment with topical numbing and minimal downtime (mild swelling or redness for 24–48 hours). Typically performed in 1–3 sessions for brighter under-eyes, smoother texture, reduced puffiness, and firmer support over 4–12 weeks.',
       });
     }
+  }
+
+  // If Baby Face removal reduced under-40 recommendations below 3, backfill with age-appropriate Botox Oahu services
+  if (isUnder40 && dedupedRecs.length < 3 && analysisReport) {
+    const existingIds = new Set(dedupedRecs.map((r) => r.serviceId || r.serviceName.toLowerCase()));
+    const pigText = `${analysisReport.pigmentationIrregularities?.sunspotsLentigines || ''} ${analysisReport.pigmentationIrregularities?.overallPigmentationUniformityScore || ''}`.toLowerCase();
+    const hasPigmentOpportunity = /(spot|melasma|uneven|freckle|7[0-9]|6[0-9]|5[0-9])/.test(pigText);
+
+    if (dedupedRecs.length < 3 && hasPigmentOpportunity && !existingIds.has('pico_laser')) {
+      dedupedRecs.push({
+        serviceName: 'Pico laser',
+        serviceId: 'pico_laser',
+        treatmentArea: 'face',
+        reasoning:
+          'Selected as a preventive, non-ablative pigment and tone treatment well suited for under-40 skin to address early sunspots and uneven pigmentation across all Fitzpatrick skin types.',
+        expectedOutcome: 'Brighter, clearer skin tone and softened sunspots with minimal recovery time.',
+      });
+      existingIds.add('pico_laser');
+    }
+
+    if (dedupedRecs.length < 3 && !existingIds.has('regular_microneedling')) {
+      dedupedRecs.push({
+        serviceName: 'Regular microneedling',
+        serviceId: 'regular_microneedling',
+        treatmentArea: 'face',
+        reasoning:
+          'Ideal age-appropriate collagen induction for clients under 40 to refine pore visibility, smooth early surface irregularities, and support healthy dermal elasticity.',
+        expectedOutcome: 'Smoother skin texture, tighter-looking pores, and a refreshed natural glow.',
+      });
+      existingIds.add('regular_microneedling');
+    }
+  }
+
+  parsedData.treatmentRecommendationReport.primaryRecommendations = dedupedRecs.slice(0, 5);
+
+  // Strip lingering Baby Face mentions in overallStrategy when under 40
+  if (isUnder40 && /baby\s*face/i.test(parsedData.treatmentRecommendationReport.overallStrategy)) {
+    parsedData.treatmentRecommendationReport.overallStrategy = parsedData.treatmentRecommendationReport.overallStrategy.replace(
+      /Baby\s*Face[™®]?(?:\s*(?:amniotic\s*fluid|stem\s*cell)\s*facial)?/gi,
+      'Regular microneedling'
+    );
   }
 
   const contactInfo =

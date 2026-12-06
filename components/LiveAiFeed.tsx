@@ -96,29 +96,29 @@ const LiveAiFeed: React.FC<LiveAiFeedProps> = ({ items, isActive, phaseTitle }) 
 
   return (
     <div
-      className="w-full max-w-2xl mx-auto mt-4 rounded-xl border border-dashboard-accent-teal/40 bg-slate-900/80 backdrop-blur-md px-4 py-3.5 shadow-[0_0_24px_rgba(0,245,212,0.12)]"
+      className="w-full max-w-2xl mx-auto mt-2 rounded-xl border border-emerald-500/35 bg-[#061e18]/92 backdrop-blur-md px-4 py-3 shadow-[0_0_24px_rgba(16,185,129,0.16)]"
       aria-live="polite"
     >
       <div className="flex items-center justify-between gap-3 mb-2">
         <div className="flex items-center gap-2.5">
           <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-dashboard-accent-teal opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-dashboard-accent-teal"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00f5d4] opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#00f5d4]"></span>
           </span>
-          <span className="text-xs sm:text-sm font-semibold tracking-wider uppercase text-dashboard-accent-teal font-orbitron">
+          <span className="text-xs sm:text-sm font-semibold tracking-wider uppercase text-emerald-200 font-orbitron">
             {phaseTitle}
           </span>
         </div>
-        <span className="text-xs text-dashboard-text-secondary font-orbitron tabular-nums">
+        <span className="text-xs text-emerald-200/70 font-orbitron tabular-nums">
           {elapsedSeconds}s elapsed
         </span>
       </div>
 
-      <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800 mb-3">
+      <div className="h-1 w-full overflow-hidden rounded-full bg-[#03120e] mb-2.5">
         <div className="h-full w-1/3 rounded-full live-scan-bar" />
       </div>
 
-      <div className="min-h-[3.25rem] flex items-center">
+      <div className="min-h-[2.75rem] flex items-center">
         {displayed ? (
           <div
             className={`w-full transition-all duration-200 ease-out ${
@@ -126,16 +126,16 @@ const LiveAiFeed: React.FC<LiveAiFeedProps> = ({ items, isActive, phaseTitle }) 
             }`}
           >
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-dashboard-accent-blue font-orbitron shrink-0">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 font-orbitron shrink-0">
                 {displayed.label}:
               </span>
-              <span className="text-sm text-slate-200 leading-snug">
+              <span className="text-sm text-emerald-50 leading-snug">
                 {displayed.text}
               </span>
             </div>
           </div>
         ) : (
-          <p className="text-sm text-dashboard-text-secondary animate-pulse">
+          <p className="text-sm text-emerald-200/70 animate-pulse">
             Starting live AI facial evaluation...
           </p>
         )}

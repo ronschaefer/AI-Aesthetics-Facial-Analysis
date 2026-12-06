@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
   <head>
@@ -8,43 +7,43 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <script>
       tailwind.config = {
         theme: {
           extend: {
             colors: {
-              primary: {"50":"#eff6ff","100":"#dbeafe","200":"#bfdbfe","300":"#93c5fd","400":"#60a5fa","500":"#3b82f6","600":"#2563eb","700":"#1d4ed8","800":"#1e40af","900":"#1e3a8a","950":"#172554"},
-              'dashboard-bg': '#0f172a', // Darker blue-slate background
-              'dashboard-accent-teal': '#00f5d4', 
-              'dashboard-accent-teal-dark': '#00bfa5',
-              'dashboard-accent-orange': '#ff8c00', // DarkOrange
-              'dashboard-accent-orange-dark': '#cc7000',
-              'dashboard-accent-green': '#32cd32', // LimeGreen
+              primary: {"50":"#ecfeff","100":"#cffafe","200":"#a5f3fc","300":"#67e8f9","400":"#22d3ee","500":"#06b6d4","600":"#0891b2","700":"#0e7490","800":"#155e75","900":"#164e63","950":"#083344"},
+              'dashboard-bg': '#041410',
+              'dashboard-accent-teal': '#00f5d4',
+              'dashboard-accent-teal-dark': '#00c4a7',
+              'dashboard-accent-orange': '#ff8c00',
+              'dashboard-accent-orange-dark': '#e07b00',
+              'dashboard-accent-green': '#32cd32',
               'dashboard-accent-green-dark': '#28a428',
-              'dashboard-accent-pink': '#ff69b4', // HotPink
-              'dashboard-accent-pink-dark': '#cc5490',
-              'dashboard-accent-blue': '#60a5fa', // Light blue from primary
-              'dashboard-accent-blue-dark': '#3b82f6',
-              'dashboard-text': '#cbd5e1', // Lighter slate for text
-              'dashboard-text-secondary': '#94a3b8', // Medium slate for secondary text
-              'dashboard-border': '#334155', // Darker border
-              'dashboard-panel-bg': 'rgba(15, 23, 42, 0.75)', // Very dark slate with opacity
-              'fitzpatrick-1': '#fcece2', // Lightest skin tone - Type I
-              'fitzpatrick-2': '#f5dcc9', // Type II
-              'fitzpatrick-3': '#e8c8ae', // Type III
-              'fitzpatrick-4': '#d1a98c', // Type IV
-              'fitzpatrick-5': '#a0775c', // Type V
-              'fitzpatrick-6': '#6b4a35', // Darkest skin tone - Type VI
-              'fitzpatrick-selected-border': '#00f5d4', // Teal for selected border
-              // Tailwind includes red-500, yellow-500, green-500 by default.
+              'dashboard-accent-pink': '#ff69b4',
+              'dashboard-accent-pink-dark': '#e0509c',
+              'dashboard-accent-blue': '#34d399',
+              'dashboard-accent-blue-dark': '#10b981',
+              'dashboard-text': '#ecfdf5',
+              'dashboard-text-secondary': '#a7c4bc',
+              'dashboard-border': 'rgba(16, 185, 129, 0.28)',
+              'dashboard-panel-bg': 'rgba(6, 30, 24, 0.88)',
+              'fitzpatrick-1': '#fcece2',
+              'fitzpatrick-2': '#f5dcc9',
+              'fitzpatrick-3': '#e8c8ae',
+              'fitzpatrick-4': '#d1a98c',
+              'fitzpatrick-5': '#a0775c',
+              'fitzpatrick-6': '#6b4a35',
+              'fitzpatrick-selected-border': '#00f5d4',
             },
             fontFamily: {
-              rajdhani: ['Rajdhani', 'sans-serif'],
+              sans: ['Plus Jakarta Sans', 'sans-serif'],
+              rajdhani: ['Rajdhani', 'Plus Jakarta Sans', 'sans-serif'],
               orbitron: ['Orbitron', 'sans-serif'],
             },
             fontSize: {
-                'xxs': '0.65rem', // Extra extra small
+              'xxs': '0.68rem',
             }
           }
         }
@@ -65,25 +64,30 @@
 </script>
 <style>
   :root {
-    --dashboard-accent-teal: #00f5d4; /* For explicit use where Tailwind classes might be complex */
-    /* Other CSS variables if needed */
+    --dashboard-accent-teal: #00f5d4;
+    --dashboard-accent-blue: #34d399;
+    --dashboard-accent-green: #32cd32;
+    --dashboard-accent-orange: #ff8c00;
+    --dashboard-accent-pink: #ff69b4;
+    --dashboard-panel-bg: rgba(6, 30, 24, 0.88);
+    --dashboard-border: rgba(16, 185, 129, 0.28);
   }
   body {
     min-height: 100vh;
-    margin: 0; 
-    font-family: 'Rajdhani', sans-serif; 
-    overflow-x: hidden; 
-    background-color: #0f172a; 
-    color: #cbd5e1; /* Tailwind: slate-300 */
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', 'Rajdhani', sans-serif;
+    overflow-x: hidden;
+    background-color: #041410;
+    color: #ecfdf5;
   }
 
   .animated-gradient-text {
-    background-image: linear-gradient(to right, #00f5d4, #60a5fa, #ff8c00, #32cd32, #ff69b4, #00f5d4);
-    background-size: 300% auto;
+    background-image: linear-gradient(to right, #00f5d4, #34d399, #6ee7b7, #00f5d4);
+    background-size: 240% auto;
     color: transparent;
     background-clip: text;
-    -webkit-background-clip: text; 
-    animation: gradientWave 6s linear infinite;
+    -webkit-background-clip: text;
+    animation: gradientWave 8s linear infinite;
   }
 
   @keyframes gradientWave {
@@ -98,14 +102,13 @@
     }
   }
 
-  /* Animations for TreatmentTechSpinner */
   @keyframes pulse-ring {
     0% {
       opacity: 0;
       transform: scale(0.7);
     }
     40% {
-      opacity: 0.8;
+      opacity: 0.7;
       transform: scale(1.1);
     }
     80% {
@@ -127,7 +130,10 @@
     }
   }
   .animate-spin-slow {
-    animation: spin-slow 3s linear infinite;
+    animation: spin-slow 18s linear infinite;
+  }
+  .animate-spin-slow-reverse {
+    animation: spin-slow 28s linear infinite reverse;
   }
 
   @keyframes liveScanSweep {
@@ -139,23 +145,21 @@
     }
   }
   .live-scan-bar {
-    background: linear-gradient(90deg, #60a5fa, #00f5d4, #60a5fa);
-    animation: liveScanSweep 1.6s ease-in-out infinite;
+    background: linear-gradient(90deg, #10b981, #00f5d4, #10b981);
+    animation: liveScanSweep 1.8s ease-in-out infinite;
   }
 
   @keyframes gaugeColorPulse {
-    0%, 100% {
-      background-position: 0% 50%;
-      filter: hue-rotate(-8deg) saturate(1.02) brightness(0.97);
-    }
-    50% {
+    0% {
       background-position: 100% 50%;
-      filter: hue-rotate(12deg) saturate(1.28) brightness(1.16);
+    }
+    100% {
+      background-position: 0% 50%;
     }
   }
   .gauge-color-pulse {
-    animation: gaugeColorPulse 3.4s ease-in-out infinite;
-    will-change: background-position, filter;
+    animation: gaugeColorPulse 3.6s linear infinite;
+    will-change: background-position;
   }
 
   @keyframes longevityWaveScroll {
@@ -167,11 +171,11 @@
     }
   }
   .longevity-wave-track {
-    animation: longevityWaveScroll 3.8s linear infinite;
+    animation: longevityWaveScroll 4.2s linear infinite;
     will-change: transform;
   }
   .longevity-wave-track-fast {
-    animation: longevityWaveScroll 1.7s linear infinite;
+    animation: longevityWaveScroll 1.9s linear infinite;
     will-change: transform;
   }
   @keyframes longevityBeamSweep {
@@ -180,10 +184,10 @@
       opacity: 0;
     }
     15% {
-      opacity: 0.9;
+      opacity: 0.7;
     }
     85% {
-      opacity: 0.9;
+      opacity: 0.7;
     }
     100% {
       transform: translateX(224px);
@@ -191,47 +195,61 @@
     }
   }
   .longevity-beam {
-    animation: longevityBeamSweep 2.9s ease-in-out infinite;
+    animation: longevityBeamSweep 3.2s ease-in-out infinite;
     will-change: transform, opacity;
   }
 
-  /* Dashboard Specific Styles */
+  /* Dark Green Cybernetic HUD Panel */
   .dashboard-panel {
-    background-color: var(--dashboard-panel-bg, rgba(15, 23, 42, 0.75)); 
-    border: 1px solid var(--dashboard-border, #334155); 
-    border-radius: 0.5rem; 
-    padding: 1.25rem; 
-    box-shadow: 0 0 20px rgba(var(--shadow-color, 0, 245, 212), 0.1), 0 0 8px rgba(var(--shadow-color, 0, 245, 212), 0.05);
+    background-color: var(--dashboard-panel-bg, rgba(6, 30, 24, 0.88));
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    box-shadow: 0 0 24px rgba(var(--shadow-color, 0, 245, 212), 0.10), inset 0 1px 0 rgba(52, 211, 153, 0.10);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     transition: box-shadow 0.3s ease;
   }
-  
-  .dashboard-panel:hover {
-     box-shadow: 0 0 30px rgba(var(--shadow-color, 0, 245, 212), 0.2), 0 0 12px rgba(var(--shadow-color, 0, 245, 212), 0.1);
-  }
 
+  .dashboard-panel:hover {
+    box-shadow: 0 0 30px rgba(var(--shadow-color, 0, 245, 212), 0.16), inset 0 1px 0 rgba(52, 211, 153, 0.18);
+  }
 
   .dashboard-panel-title {
     font-family: 'Orbitron', sans-serif;
-    font-size: 1.125rem; /* text-lg */
-    font-weight: 600; 
-    color: var(--title-color); /* Now consistently uses the CSS variable set by the Panel component */
-    margin-bottom: 1rem; 
-    border-bottom: 1px solid var(--title-color); /* Border also uses the variable */
-    padding-bottom: 0.5rem; 
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--title-color, #00f5d4);
+    margin-bottom: 1rem;
+    border-bottom: 1px solid rgba(16, 185, 129, 0.25);
+    padding-bottom: 0.5rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
-  
+
   .gauge-text {
     font-family: 'Orbitron', sans-serif;
   }
 
+  @media print {
+    @page {
+      size: letter portrait;
+      margin: 0.35in;
+    }
+    body {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .no-print {
+      display: none !important;
+    }
+  }
 </style>
 <link rel="stylesheet" href="/index.css">
 </head>
-  <body class="bg-dashboard-bg text-dashboard-text font-rajdhani">
+  <body class="bg-dashboard-bg text-dashboard-text font-sans">
     <div id="root"></div>
     <script src="/face-mesh/face_mesh.js"></script>
     <script type="module" src="/index.tsx"></script>

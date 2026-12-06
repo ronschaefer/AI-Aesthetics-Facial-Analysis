@@ -13,6 +13,7 @@ export interface ContourMesh {
   cells: ReturnType<typeof projectFaceCells>;
   nose: Point[];
   featureDetails?: {points: Point[]; closed: boolean}[][];
+  landmarks468?: Point[];
 }
 
 export async function fitContourMesh(image: HTMLImageElement): Promise<ContourMesh | null> {
@@ -92,6 +93,7 @@ export async function fitContourMesh(image: HTMLImageElement): Promise<ContourMe
         [{points: select(details, [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95]), closed: true}],
       ],
       cells: projectFaceCells(fitted),
+      landmarks468: fitted.map(({ x, y }) => ({ x, y })),
     };
   } finally {
     await detector.close();

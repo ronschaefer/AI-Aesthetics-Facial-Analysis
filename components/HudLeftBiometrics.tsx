@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnalysisReport } from '../types';
 import {
+  buildWaveGradientCss,
   computeEstimatedAgeOfDeath,
   getScoreGradientStops,
   getScoreHexColor,
@@ -16,15 +17,36 @@ interface HudLeftBiometricsProps {
   isEstimatingLongevity?: boolean;
 }
 
+function getReadableTextHex(hex: string): string {
+  switch (hex.toLowerCase()) {
+    case '#22c55e':
+    case '#16a34a':
+      return '#4ade80';
+    case '#60a5fa':
+    case '#3b82f6':
+    case '#0284c7':
+      return '#60a5fa';
+    case '#eab308':
+      return '#facc15';
+    case '#ff8c00':
+      return '#fb923c';
+    case '#ef4444':
+      return '#f87171';
+    default:
+      return '#22d3ee';
+  }
+}
+
 const SemiCircularArc = ({
   pct,
   displayValue,
   label,
   subLeft,
   subRight,
-  accentFrom = '#0ea5e9',
-  accentMid = '#38bdf8',
-  accentTo = '#00f5d4',
+  accentFrom = '#0d9488',
+  accentMid = '#00f5d4',
+  accentCrest = '#67e8f9',
+  accentTo = '#22d3ee',
   size = 116,
 }: {
   pct: number | null;
@@ -34,6 +56,7 @@ const SemiCircularArc = ({
   subRight?: string;
   accentFrom?: string;
   accentMid?: string;
+  accentCrest?: string;
   accentTo?: string;
   size?: number;
 }) => {
@@ -63,22 +86,40 @@ const SemiCircularArc = ({
     <div className="flex flex-col items-center">
       <svg width={size} height={size * 0.72} viewBox={`0 0 ${size} ${size * 0.72}`} className="overflow-visible">
         <defs>
-          <linearGradient id={`grad-${id}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={accentFrom}>
-              <animate attributeName="stop-color" values={`${accentFrom};${accentTo};${accentFrom}`} dur="3.4s" repeatCount="indefinite" />
-            </stop>
-            <stop offset="50%" stopColor={accentMid}>
-              <animate attributeName="stop-color" values={`${accentMid};${accentFrom};${accentMid}`} dur="3.4s" repeatCount="indefinite" />
-            </stop>
-            <stop offset="100%" stopColor={accentTo}>
-              <animate attributeName="stop-color" values={`${accentTo};${accentMid};${accentTo}`} dur="3.4s" repeatCount="indefinite" />
-            </stop>
+          <linearGradient
+            id={`grad-${id}`}
+            gradientUnits="userSpaceOnUse"
+            x1={cx - r}
+            y1={cy}
+            x2={cx + r}
+            y2={cy}
+          >
+            <stop offset="0%" stopColor={accentFrom} />
+            <stop offset="35%" stopColor={accentMid} />
+            <stop offset="70%" stopColor={accentCrest} />
+            <stop offset="100%" stopColor={accentTo} />
+            <animateTransform
+              attributeName="gradientTransform"
+              type="rotate"
+              from={`0 ${cx} ${cy}`}
+              to={`360 ${cx} ${cy}`}
+              dur="4.2s"
+              repeatCount="indefinite"
+            />
           </linearGradient>
         </defs>
+        {/* Subtle outer concentric precision tick arc */}
+        <path
+          d={`M ${cx + Math.cos(startAngle) * (r + 6.5)} ${cy + Math.sin(startAngle) * (r + 6.5)} A ${r + 6.5} ${r + 6.5} 0 1 1 ${cx + Math.cos(endAngle) * (r + 6.5)} ${cy + Math.sin(endAngle) * (r + 6.5)}`}
+          fill="none"
+          stroke="rgba(34, 211, 238, 0.25)"
+          strokeWidth="1.2"
+          strokeDasharray="2 4"
+        />
         <path
           d={trackPath}
           fill="none"
-          stroke="rgba(51, 65, 85, 0.55)"
+          stroke="rgba(148, 163, 184, 0.16)"
           strokeWidth="7"
           strokeLinecap="round"
         />
@@ -88,13 +129,13 @@ const SemiCircularArc = ({
           stroke={`url(#grad-${id})`}
           strokeWidth="7"
           strokeLinecap="round"
-          className="transition-all duration-700 ease-out gauge-color-pulse"
+          className="transition-all duration-700 ease-out"
         />
         <text
           x={cx}
           y={cy + 3}
           textAnchor="middle"
-          className="fill-slate-100 font-orbitron font-bold tabular-nums"
+          className="fill-white font-orbitron font-bold tabular-nums"
           style={{ fontSize: '18px' }}
         >
           {displayValue}
@@ -103,7 +144,7 @@ const SemiCircularArc = ({
           x={cx}
           y={cy + 18}
           textAnchor="middle"
-          className="fill-slate-400 font-rajdhani uppercase tracking-wider"
+          className="fill-slate-400 font-rajdhani uppercase tracking-wider font-semibold"
           style={{ fontSize: '10px' }}
         >
           {label}
@@ -120,6 +161,7 @@ const SemiCircularArc = ({
 };
 
 const CyberneticRadarSvg: React.FC<{ values: number[]; hasData: boolean }> = ({ values, hasData }) => {
+  const radarId = React.useId().replace(/:/g, '');
   const axes = ['Aesthetics', 'Youth', 'Smooth', 'Uniform', 'Firmness', 'Radiance'];
   const cx = 120;
   const cy = 96;
@@ -145,12 +187,43 @@ const CyberneticRadarSvg: React.FC<{ values: number[]; hasData: boolean }> = ({ 
 
   return (
     <svg viewBox="0 0 240 192" className="w-full max-w-[235px] mx-auto block">
+        <defs>
+        <radialGradient id={`radar-fill-${radarId}`} cx="50%" cy="50%" r="55%">
+          <stop offset="0%" stopColor="#00f5d4" stopOpacity={hasData ? 0.34 : 0.20}>
+            <animate attributeName="stop-opacity" values={hasData ? '0.22;0.42;0.22' : '0.14;0.26;0.14'} dur="4.2s" repeatCount="indefinite" />
+          </stop>
+          <stop offset="55%" stopColor="#10b981" stopOpacity={hasData ? 0.24 : 0.15}>
+            <animate attributeName="offset" values="42%;68%;42%" dur="4.2s" repeatCount="indefinite" />
+          </stop>
+          <stop offset="100%" stopColor="#00f5d4" stopOpacity={hasData ? 0.40 : 0.22} />
+        </radialGradient>
+        <linearGradient
+          id={`radar-stroke-${radarId}`}
+          gradientUnits="userSpaceOnUse"
+          x1={cx - radius}
+          y1={cy}
+          x2={cx + radius}
+          y2={cy}
+        >
+          <stop offset="0%" stopColor="#00f5d4" />
+          <stop offset="50%" stopColor="#34d399" />
+          <stop offset="100%" stopColor="#2dd4bf" />
+          <animateTransform
+            attributeName="gradientTransform"
+            type="rotate"
+            from={`0 ${cx} ${cy}`}
+            to={`360 ${cx} ${cy}`}
+            dur="5.2s"
+            repeatCount="indefinite"
+          />
+        </linearGradient>
+      </defs>
       {[0.33, 0.66, 1].map((ring) => (
         <polygon
           key={ring}
           points={polygonPoints(ring)}
           fill="none"
-          stroke="rgba(56, 189, 248, 0.22)"
+          stroke="rgba(52, 211, 153, 0.22)"
           strokeWidth="1"
         />
       ))}
@@ -162,12 +235,12 @@ const CyberneticRadarSvg: React.FC<{ values: number[]; hasData: boolean }> = ({ 
         const ly = cy + Math.sin(a) * (radius + 15) + 3;
         return (
           <g key={label}>
-            <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="rgba(56, 189, 248, 0.2)" strokeWidth="1" />
+            <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="rgba(52, 211, 153, 0.18)" strokeWidth="1" />
             <text
               x={lx}
               y={ly}
               textAnchor="middle"
-              className="fill-slate-400 font-rajdhani font-semibold"
+              className="fill-emerald-100/90 font-rajdhani font-semibold"
               style={{ fontSize: '9.5px' }}
             >
               {label}
@@ -177,9 +250,9 @@ const CyberneticRadarSvg: React.FC<{ values: number[]; hasData: boolean }> = ({ 
       })}
       <polygon
         points={dataCoords.map((p) => `${p.x},${p.y}`).join(' ')}
-        fill={hasData ? 'rgba(0, 245, 212, 0.24)' : 'rgba(56, 189, 248, 0.14)'}
-        stroke={hasData ? '#00f5d4' : '#38bdf8'}
-        strokeWidth="1.75"
+        fill={`url(#radar-fill-${radarId})`}
+        stroke={`url(#radar-stroke-${radarId})`}
+        strokeWidth="2"
         className="transition-all duration-700 ease-out"
       />
       {dataCoords.map((p, idx) => (
@@ -188,9 +261,26 @@ const CyberneticRadarSvg: React.FC<{ values: number[]; hasData: boolean }> = ({ 
           cx={p.x}
           cy={p.y}
           r="2.6"
-          fill={hasData ? '#e0f2fe' : '#38bdf8'}
+          fill="#00f5d4"
+          stroke="#061e18"
+          strokeWidth="0.9"
           className="transition-all duration-700 ease-out"
-        />
+        >
+          <animate
+            attributeName="r"
+            values="2.4;3.1;2.4"
+            dur="4.2s"
+            begin={`${(idx * 0.28).toFixed(2)}s`}
+            repeatCount="indefinite"
+          />
+          <animate
+            attributeName="fill"
+            values="#00f5d4;#6ee7b7;#00f5d4"
+            dur="4.2s"
+            begin={`${(idx * 0.28).toFixed(2)}s`}
+            repeatCount="indefinite"
+          />
+        </circle>
       ))}
     </svg>
   );
@@ -233,8 +323,8 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
 
   const aesPct = aesMetric?.pct ?? null;
   const youthPct = youthMetric?.pct ?? null;
-  const aesColor = aesMetric ? getScoreHexColor(aesMetric.parsed) : '#38bdf8';
-  const youthColor = youthMetric ? getScoreHexColor(youthMetric.parsed) : '#38bdf8';
+  const aesColor = aesMetric ? getScoreHexColor(aesMetric.parsed) : '#00f5d4';
+  const youthColor = youthMetric ? getScoreHexColor(youthMetric.parsed) : '#00f5d4';
   const aesStops = getScoreGradientStops(aesColor);
   const youthStops = getScoreGradientStops(youthColor);
 
@@ -276,168 +366,170 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
   return (
     <aside className="flex flex-col gap-3">
       {/* Main Left Biometric Panel */}
-      <div className="bg-[#070f1e]/90 border border-cyan-500/25 rounded-lg p-3.5 shadow-[0_0_24px_rgba(6,182,212,0.08)]">
-        <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-3">
-          <h2 className="font-orbitron text-xs font-semibold tracking-wider text-slate-100 uppercase">
-            Aesthetic Rating &amp; Parameters
+      <div className="bg-[#061e18]/88 border border-emerald-500/30 rounded-xl overflow-hidden shadow-[0_0_24px_rgba(16,185,129,0.12)] backdrop-blur-md">
+        <div className="bg-[#092b22]/90 px-3.5 py-2 flex items-center justify-between border-b border-emerald-500/20">
+          <h2 className="font-orbitron text-xs font-semibold tracking-wider text-white uppercase">
+            Aesthetic Analysis
           </h2>
-          <span className="text-[10px] font-mono text-cyan-400">
+          <span className="text-[10px] font-mono font-semibold text-[#00f5d4]">
             {analysisReport ? 'LOCKED' : isScanning ? 'SCANNING' : 'STANDBY'}
           </span>
         </div>
 
-        <div className="text-[11px] font-rajdhani font-semibold tracking-wider text-cyan-300/90 uppercase mb-1.5">
-          Biometric Rating
-        </div>
-
-        {/* Facial Age FIRST (left), Est. Age of Death / Longevity NEXT TO IT (right) */}
-        <div className="grid grid-cols-2 gap-2 mb-3.5 items-end">
-          <div className="flex flex-col gap-1.5">
-            <div className="bg-slate-900/80 border border-teal-500/30 rounded px-2 py-1 text-center">
-              <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
-                Facial Age
-              </div>
-              <div className="font-orbitron text-xs font-bold text-teal-300 tabular-nums truncate">
-                {analysisReport?.overallSummary?.estimatedFacialAge || (isScanning ? 'Scanning...' : '--')}
-              </div>
-            </div>
-            <SemiCircularArc
-              pct={aesPct}
-              displayValue={aesPct !== null ? `${aesPct}%` : isScanning ? '...' : '--'}
-              label="Aesthetics"
-              subLeft="Score"
-              subRight={aesPct !== null ? 'Verified' : 'Pending'}
-              accentFrom={aesStops.from}
-              accentMid={aesStops.mid}
-              accentTo={aesStops.to}
-            />
+        <div className="p-3.5">
+          <div className="text-[11px] font-rajdhani font-semibold tracking-wider text-emerald-300/90 uppercase mb-1.5">
+            Biometric Rating
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <div className="bg-slate-900/80 border border-amber-500/25 rounded px-2 py-1 text-center">
-              <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
-                Est. Age of Death
-              </div>
-              <div className="font-orbitron text-xs font-bold text-amber-300 tabular-nums truncate">
-                {isEstimatingLongevity
-                  ? 'Estimating...'
-                  : deathEstimate
-                  ? deathEstimate.formatted
-                  : isScanning
-                  ? 'Computing...'
-                  : '--'}
-              </div>
-            </div>
-            <SemiCircularArc
-              pct={youthPct}
-              displayValue={youthPct !== null ? `${youthPct}%` : isScanning ? '...' : '--'}
-              label="Youth Index"
-              subLeft="Vitality"
-              subRight={youthPct !== null ? 'Verified' : 'Pending'}
-              accentFrom={youthStops.from}
-              accentMid={youthStops.mid}
-              accentTo={youthStops.to}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-2.5 mb-3.5">
-          {metricRows.map((row) => {
-            const pct = row.metric?.pct ?? null;
-            const barColor = row.metric ? getScoreHexColor(row.metric.parsed) : '#38bdf8';
-            const stops = getScoreGradientStops(barColor);
-            return (
-              <div key={row.label}>
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="text-slate-300 font-medium">{row.label}</span>
-                  <span
-                    className="font-orbitron font-bold tabular-nums"
-                    style={{ color: pct !== null ? barColor : '#67e8f9' }}
-                  >
-                    {pct !== null ? `${pct}%` : isScanning ? 'Scanning' : '--'}
-                  </span>
+          {/* Facial Age FIRST (left), Est. Age of Death / Longevity NEXT TO IT (right) */}
+          <div className="grid grid-cols-2 gap-2 mb-3.5 items-end">
+            <div className="flex flex-col gap-1.5">
+              <div className="bg-[#092b22]/85 border border-emerald-500/30 rounded-md px-2 py-1 text-center">
+                <div className="text-[9px] uppercase tracking-wider text-emerald-200/70 font-semibold">
+                  Facial Age
                 </div>
-                <div className="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-700 ease-out gauge-color-pulse"
-                    style={{
-                      width: pct !== null ? `${pct}%` : isScanning ? '55%' : '8%',
-                      backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
-                      backgroundSize: '220% 100%',
-                    }}
-                  />
+                <div className="font-orbitron text-xs font-bold text-[#00f5d4] tabular-nums truncate">
+                  {analysisReport?.overallSummary?.estimatedFacialAge || (isScanning ? 'Scanning...' : '--')}
                 </div>
               </div>
-            );
-          })}
-        </div>
+              <SemiCircularArc
+                pct={aesPct}
+                displayValue={aesPct !== null ? `${aesPct}%` : isScanning ? '...' : '--'}
+                label="Aesthetics"
+                subLeft="Score"
+                subRight={aesPct !== null ? 'Verified' : 'Pending'}
+                accentFrom={aesStops.from}
+                accentMid={aesStops.mid}
+                accentCrest={aesStops.crest}
+                accentTo={aesStops.to}
+              />
+            </div>
 
-        <div className="border-t border-cyan-500/20 pt-2.5">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-rajdhani font-semibold tracking-wider text-cyan-300/90 uppercase">
-              Cybernetic Radar
-            </span>
-            <span className="text-[10px] font-mono text-slate-400">6-Axis Profile</span>
+            <div className="flex flex-col gap-1.5">
+              <div className="bg-amber-500/10 border border-amber-400/35 rounded-md px-2 py-1 text-center">
+                <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
+                  Est. Age of Death
+                </div>
+                <div className="font-orbitron text-xs font-bold text-amber-300 tabular-nums truncate">
+                  {isEstimatingLongevity
+                    ? 'Estimating...'
+                    : deathEstimate
+                    ? deathEstimate.formatted
+                    : isScanning
+                    ? 'Computing...'
+                    : '--'}
+                </div>
+              </div>
+              <SemiCircularArc
+                pct={youthPct}
+                displayValue={youthPct !== null ? `${youthPct}%` : isScanning ? '...' : '--'}
+                label="Youth Index"
+                subLeft="Vitality"
+                subRight={youthPct !== null ? 'Verified' : 'Pending'}
+                accentFrom={youthStops.from}
+                accentMid={youthStops.mid}
+                accentCrest={youthStops.crest}
+                accentTo={youthStops.to}
+              />
+            </div>
           </div>
-          <CyberneticRadarSvg values={radarValues} hasData={!!analysisReport} />
+
+          <div className="space-y-2.5 mb-3.5">
+            {metricRows.map((row) => {
+              const pct = row.metric?.pct ?? null;
+              const barColor = row.metric ? getScoreHexColor(row.metric.parsed) : '#00f5d4';
+              const stops = getScoreGradientStops(barColor);
+              return (
+                <div key={row.label}>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <span className="text-slate-200 font-semibold">{row.label}</span>
+                    <span
+                      className="font-orbitron font-bold tabular-nums"
+                      style={{ color: pct !== null ? getReadableTextHex(barColor) : '#22d3ee' }}
+                    >
+                      {pct !== null ? `${pct}%` : isScanning ? 'Scanning' : '--'}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-[#03120e] rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-700 ease-out gauge-color-pulse"
+                      style={{
+                        width: pct !== null ? `${pct}%` : isScanning ? '55%' : '8%',
+                        ...buildWaveGradientCss(stops),
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="border-t border-emerald-500/20 pt-2.5">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[11px] font-rajdhani font-semibold tracking-wider text-emerald-300/90 uppercase">
+                Cybernetic Radar
+              </span>
+              <span className="text-[10px] font-mono text-emerald-200/65">6-Axis Profile</span>
+            </div>
+            <CyberneticRadarSvg values={radarValues} hasData={!!analysisReport} />
+          </div>
         </div>
       </div>
 
       {/* Bottom Left Wrinkle & Fine Lines Profile Panel */}
-      <div className="bg-[#070f1e]/90 border border-cyan-500/25 rounded-lg p-3.5 shadow-[0_0_24px_rgba(6,182,212,0.08)]">
-        <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-2.5 gap-2">
-          <h3 className="font-orbitron text-[11px] font-semibold tracking-wider text-slate-100 uppercase">
+      <div className="bg-[#061e18]/88 border border-emerald-500/30 rounded-xl overflow-hidden shadow-[0_0_24px_rgba(16,185,129,0.12)] backdrop-blur-md">
+        <div className="bg-[#092b22]/90 px-3.5 py-2 flex items-center justify-between border-b border-emerald-500/20 gap-2">
+          <h3 className="font-orbitron text-[11px] font-semibold tracking-wider text-white uppercase">
             Wrinkles &amp; Fine Lines
           </h3>
           <span
             className="text-[10px] font-mono font-bold truncate"
             style={{
-              color: wrinkleOverallParsed
-                ? getScoreHexColor(wrinkleOverallParsed)
-                : '#67e8f9',
+              color: wrinkleOverallParsed ? '#00f5d4' : '#6ee7b7',
             }}
           >
             {wrinkles?.overallWrinkleProminenceIndex || (isScanning ? 'SCANNING' : 'STANDBY')}
           </span>
         </div>
 
-        <div className="space-y-2">
-          {wrinkleZones.map((zone) => {
-            const rawProminence = zone.detail?.prominence;
-            const parsed = rawProminence ? parseScoreValue(rawProminence, 0, 5, zone.hint) : null;
-            const hasScore = parsed && parsed.originalString.toLowerCase() !== 'n/a';
-            const barPct = hasScore ? Math.max(4, Math.min(100, (parsed.value / (parsed.max || 5)) * 100)) : isScanning ? 40 : 6;
-            const barHex = hasScore ? getWrinkleProminenceColorHex(parsed.value, parsed.max || 5) : '#38bdf8';
-            const stops = getScoreGradientStops(barHex);
-            return (
-              <div key={zone.name} title={zone.detail?.visualDescription || zone.name}>
-                <div className="flex items-center justify-between text-[11px] mb-0.5 gap-2">
-                  <span className="text-slate-300 font-medium">{zone.name}</span>
-                  <span
-                    className="font-mono font-semibold truncate max-w-[155px]"
-                    style={{ color: hasScore ? barHex : '#94a3b8' }}
-                  >
-                    {hasScore ? rawProminence : isScanning ? 'Scanning...' : '--'}
-                  </span>
+        <div className="p-3.5">
+          <div className="space-y-2">
+            {wrinkleZones.map((zone) => {
+              const rawProminence = zone.detail?.prominence;
+              const parsed = rawProminence ? parseScoreValue(rawProminence, 0, 5, zone.hint) : null;
+              const hasScore = parsed && parsed.originalString.toLowerCase() !== 'n/a';
+              const barPct = hasScore ? Math.max(4, Math.min(100, (parsed.value / (parsed.max || 5)) * 100)) : isScanning ? 40 : 6;
+              const barHex = hasScore ? getWrinkleProminenceColorHex(parsed.value, parsed.max || 5) : '#00f5d4';
+              const stops = getScoreGradientStops(barHex);
+              return (
+                <div key={zone.name} title={zone.detail?.visualDescription || zone.name}>
+                  <div className="flex items-center justify-between text-[11px] mb-0.5 gap-2">
+                    <span className="text-slate-200 font-semibold">{zone.name}</span>
+                    <span
+                      className="font-mono font-semibold truncate max-w-[155px]"
+                      style={{ color: hasScore ? getReadableTextHex(barHex) : '#94a3b8' }}
+                    >
+                      {hasScore ? rawProminence : isScanning ? 'Scanning...' : '--'}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-[#03120e] rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-700 ease-out gauge-color-pulse"
+                      style={{
+                        width: `${barPct}%`,
+                        ...buildWaveGradientCss(stops),
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-700 ease-out gauge-color-pulse"
-                    style={{
-                      width: `${barPct}%`,
-                      backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
-                      backgroundSize: '220% 100%',
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
 
-        <div className="mt-2 pt-1.5 border-t border-cyan-500/15 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-          <span>Firmness: {wrinkles?.visibleSkinLaxityScore || '--'}</span>
-          <span>Lower wrinkle bar is better</span>
+          <div className="mt-2 pt-1.5 border-t border-emerald-500/20 flex items-center justify-between text-[10px] text-emerald-200/70 font-mono">
+            <span>Firmness: {wrinkles?.visibleSkinLaxityScore || '--'}</span>
+            <span>Lower wrinkle bar is better</span>
+          </div>
         </div>
       </div>
     </aside>
@@ -445,4 +537,3 @@ const HudLeftBiometrics: React.FC<HudLeftBiometricsProps> = ({
 };
 
 export default HudLeftBiometrics;
-

@@ -10,7 +10,7 @@ import {
     AdditionalObservations,
     OverallSummary
 } from '../types';
-import { parseScoreValue, ParsedScore, parseFacialAge, parseLifeExpectancyRemaining, computeEstimatedAgeOfDeath, getCertaintyLevelLabel, getWrinkleProminenceColorHex, getScoreHexColor, getScoreGradientStops } from '../utils'; 
+import { parseScoreValue, ParsedScore, parseFacialAge, parseLifeExpectancyRemaining, computeEstimatedAgeOfDeath, getCertaintyLevelLabel, getWrinkleProminenceColorHex, getScoreHexColor, getScoreGradientStops, buildWaveGradientCss, getFacialLesionsDisplay } from '../utils'; 
 
 interface ReportDisplayProps {
   report: AnalysisReport;
@@ -27,24 +27,24 @@ const getScoreColorClass = (value: number, max: number, isHigherBetter: boolean,
   if (type === 'bg') colorPrefix = 'bg-';
   else if (type === 'border') colorPrefix = 'border-';
 
-  if (percentage <= 25) return `${type === 'text' ? 'text-red-500' : colorPrefix + 'red-500'}`; 
-  if (percentage <= 50) return `${type === 'text' ? 'text-yellow-500' : colorPrefix + 'yellow-500'}`; 
-  if (percentage <= 75) return `${type === 'text' ? 'text-dashboard-accent-blue' : colorPrefix + 'dashboard-accent-blue'}`; 
-  return `${type === 'text' ? 'text-green-500' : colorPrefix + 'green-500'}`; 
+  if (percentage <= 25) return `${type === 'text' ? 'text-rose-400' : colorPrefix + 'rose-500'}`; 
+  if (percentage <= 50) return `${type === 'text' ? 'text-amber-300' : colorPrefix + 'amber-500'}`; 
+  if (percentage <= 75) return `${type === 'text' ? 'text-sky-400' : colorPrefix + 'sky-500'}`; 
+  return `${type === 'text' ? 'text-emerald-400' : colorPrefix + 'emerald-500'}`; 
 };
 
 const getColorClassForAttribute = (value: string | undefined | null): string => {
-    if (!value) return 'text-dashboard-accent-pink'; // Default
+    if (!value) return 'text-dashboard-accent-pink';
     const lowerValue = value.toLowerCase();
-    if (lowerValue.includes('blue')) return 'text-blue-400';
-    if (lowerValue.includes('brown')) return 'text-amber-600';
-    if (lowerValue.includes('blonde')) return 'text-yellow-400';
-    if (lowerValue.includes('red')) return 'text-red-500';
-    if (lowerValue.includes('black')) return 'text-slate-300'; // Using a light color for dark hair on dark bg
-    if (lowerValue.includes('hazel')) return 'text-lime-500';
-    if (lowerValue.includes('green')) return 'text-green-500';
+    if (lowerValue.includes('blue')) return 'text-sky-400';
+    if (lowerValue.includes('brown')) return 'text-amber-400';
+    if (lowerValue.includes('blonde')) return 'text-yellow-300';
+    if (lowerValue.includes('red')) return 'text-rose-400';
+    if (lowerValue.includes('black')) return 'text-slate-200';
+    if (lowerValue.includes('hazel')) return 'text-lime-400';
+    if (lowerValue.includes('green')) return 'text-emerald-400';
     if (lowerValue.includes('gray') || lowerValue.includes('grey')) return 'text-slate-400';
-    return 'text-dashboard-accent-pink'; // Fallback
+    return 'text-dashboard-accent-teal';
 };
 
 const Gauge: React.FC<{ 
@@ -98,24 +98,42 @@ const Gauge: React.FC<{
     <div className="flex flex-col items-center text-center" aria-label={`${title || 'Gauge'}: ${score.originalString}`}>
       {title && <h4 className="text-sm font-semibold text-dashboard-text-secondary mb-1 font-rajdhani uppercase">{title}</h4>}
       <div className="relative" style={{ width: size, height: size }}>
-        <svg className="w-full h-full" viewBox={`0 0 ${size} ${size}`}>
+        <svg className="w-full h-full overflow-visible" viewBox={`0 0 ${size} ${size}`}>
           <defs>
-            <linearGradient id={`rep-grad-${gradId}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={accentStops.from}>
-                <animate attributeName="stop-color" values={`${accentStops.from};${accentStops.to};${accentStops.from}`} dur="3.4s" repeatCount="indefinite" />
-              </stop>
-              <stop offset="50%" stopColor={accentStops.mid}>
-                <animate attributeName="stop-color" values={`${accentStops.mid};${accentStops.from};${accentStops.mid}`} dur="3.4s" repeatCount="indefinite" />
-              </stop>
-              <stop offset="100%" stopColor={accentStops.to}>
-                <animate attributeName="stop-color" values={`${accentStops.to};${accentStops.mid};${accentStops.to}`} dur="3.4s" repeatCount="indefinite" />
-              </stop>
+            <linearGradient
+              id={`rep-grad-${gradId}`}
+              gradientUnits="userSpaceOnUse"
+              x1={size / 2 - radius}
+              y1={size / 2}
+              x2={size / 2 + radius}
+              y2={size / 2}
+            >
+              <stop offset="0%" stopColor={accentStops.from} />
+              <stop offset="35%" stopColor={accentStops.mid} />
+              <stop offset="70%" stopColor={accentStops.crest} />
+              <stop offset="100%" stopColor={accentStops.to} />
+              <animateTransform
+                attributeName="gradientTransform"
+                type="rotate"
+                from={`0 ${size / 2} ${size / 2}`}
+                to={`360 ${size / 2} ${size / 2}`}
+                dur="4.2s"
+                repeatCount="indefinite"
+              />
             </linearGradient>
           </defs>
           <circle
-            className="text-dashboard-border"
+            stroke="rgba(16, 185, 129, 0.28)"
+            strokeWidth="1.2"
+            strokeDasharray="2 4"
+            fill="transparent"
+            r={radius + strokeWidth * 0.72}
+            cx={size / 2}
+            cy={size / 2}
+          />
+          <circle
+            stroke="rgba(148, 163, 184, 0.16)"
             strokeWidth={strokeWidth}
-            stroke="currentColor"
             fill="transparent"
             r={radius}
             cx={size / 2}
@@ -125,10 +143,9 @@ const Gauge: React.FC<{
             cx="50%"
             cy="50%"
             r={backgroundCircleRadius}
-            fill="var(--dashboard-accent-teal)"
+            fill="rgba(0, 245, 212, 0.08)"
           />
           <circle
-            className="gauge-color-pulse"
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={currentOffset}
@@ -143,14 +160,14 @@ const Gauge: React.FC<{
           />
            <text 
             x="50%" 
-            y="50%"
+            y="50%" 
             dominantBaseline="middle" 
             textAnchor="middle" 
             className="gauge-text"
             style={{ 
                 fontSize: size > 120 ? '1.5rem' : '1.25rem', 
                 fontWeight: 'bold',
-                fill: '#000000' 
+                fill: '#f8fafc' 
             }}
             >
             {displayPercentage}%
@@ -164,7 +181,7 @@ const Gauge: React.FC<{
                 className="gauge-text"
                 style={{ 
                     fontSize: size > 120 ? '0.875rem' : '0.75rem',
-                    fill: '#000000' 
+                    fill: '#cbd5e1' 
                 }}
              >
                 {animatedValue.toFixed(1)}/{max}
@@ -187,12 +204,9 @@ const MiniGauge: React.FC<{ score: ParsedScore; title: string; className?: strin
   const percentage = max === 0 ? 0 : (value / max) * 100; 
   const baseHex = barColorHexOverride || getScoreHexColor(score);
   const stops = getScoreGradientStops(baseHex);
-  const barStyle = {
-    backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
-    backgroundSize: '220% 100%',
-  };
+  const barStyle = buildWaveGradientCss(stops);
   const tierColorClass =
-    tierLabel === 'High' ? 'text-green-400' : tierLabel === 'Medium' ? 'text-yellow-400' : 'text-red-400';
+    tierLabel === 'High' ? 'text-emerald-400' : tierLabel === 'Medium' ? 'text-amber-300' : 'text-rose-400';
   
   return (
     <div className={`flex flex-col ${className}`}>
@@ -203,7 +217,7 @@ const MiniGauge: React.FC<{ score: ParsedScore; title: string; className?: strin
         </span>
         <span className={`text-sm font-bold gauge-text text-dashboard-accent-teal`}>{score.label}</span> 
       </div>
-      <div className="w-full bg-dashboard-border rounded-full h-2.5 overflow-hidden">
+      <div className="w-full bg-[#03120e] rounded-full h-2.5 overflow-hidden">
         <div
           className="h-2.5 rounded-full transition-all duration-1000 ease-out gauge-color-pulse"
           style={{ width: `${Math.max(2,percentage)}%`, ...barStyle }} 
@@ -256,13 +270,12 @@ const WrinkleBarChart: React.FC<{ wrinkles: WrinklesFineLinesDetailed }> = ({ wr
         return (
             <div key={item.name} className="flex items-center" aria-label={`${item.name} prominence: ${item.score.originalString}`}>
             <span className="text-xs text-dashboard-text-secondary w-1/4 pr-2 text-right">{item.name}</span>
-            <div className="w-3/4 bg-dashboard-border rounded-sm h-4 flex items-center overflow-hidden">
+            <div className="w-3/4 bg-[#03120e] rounded-sm h-4 flex items-center overflow-hidden">
                 <div
                 className="h-full rounded-sm transition-all duration-1000 ease-out flex items-center justify-center text-center w-full gauge-color-pulse"
                 style={{
                   width: `${Math.max(2,(item.score.value / maxValue) * 100)}%`,
-                  backgroundImage: `linear-gradient(90deg, ${stops.from}, ${stops.mid}, ${stops.to}, ${stops.from})`,
-                  backgroundSize: '220% 100%',
+                  ...buildWaveGradientCss(stops),
                 }} 
                 >
                 </div>
@@ -331,7 +344,7 @@ const LongevityBarGraph: React.FC<{ yearsLived: number; yearsRemaining: number; 
   
     return (
       <div className={`w-full mt-1 ${className}`}>
-        <div className="flex h-4 text-xs rounded overflow-hidden bg-dashboard-border">
+        <div className="flex h-4 text-xs rounded overflow-hidden bg-[#03120e]">
           {livedPercent > 0 && (
             <div
               style={{ width: `${livedPercent}%` }}
@@ -344,7 +357,7 @@ const LongevityBarGraph: React.FC<{ yearsLived: number; yearsRemaining: number; 
           {leftPercent > 0 && (
             <div
               style={{ width: `${leftPercent}%` }}
-              className="bg-green-500 flex items-center justify-center text-white font-semibold transition-all duration-1000 ease-out"
+              className="bg-emerald-500 flex items-center justify-center text-white font-semibold transition-all duration-1000 ease-out"
               title={`Est. Left: ${yearsRemaining.toFixed(0)} yrs (${leftPercent.toFixed(0)}%)`}
               aria-label={`Estimated Left: ${yearsRemaining.toFixed(0)} years, ${leftPercent.toFixed(0)} percent`}
             >
@@ -352,8 +365,8 @@ const LongevityBarGraph: React.FC<{ yearsLived: number; yearsRemaining: number; 
           )}
         </div>
         <div className="flex justify-between text-xs mt-0.5 px-0.5">
-          <span className="text-dashboard-accent-orange">Lived: {yearsLived.toFixed(0)} yrs ({livedPercent.toFixed(0)}%)</span>
-          <span className="text-green-400">Est. Left: {yearsRemaining.toFixed(0)} yrs ({leftPercent.toFixed(0)}%)</span>
+          <span className="text-dashboard-accent-orange font-semibold">Lived: {yearsLived.toFixed(0)} yrs ({livedPercent.toFixed(0)}%)</span>
+          <span className="text-emerald-400 font-semibold">Est. Left: {yearsRemaining.toFixed(0)} yrs ({leftPercent.toFixed(0)}%)</span>
         </div>
       </div>
     );
@@ -560,14 +573,14 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
               title="Image Realism" 
               value={facialFindings.imageRealismAssessment} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass={facialFindings.imageRealismAssessment?.toLowerCase().includes("natural photograph") ? "text-green-400" : "text-purple-400"}
+              accentColorClass={facialFindings.imageRealismAssessment?.toLowerCase().includes("natural photograph") ? "text-emerald-400" : "text-purple-400"}
               textClass="text-sm" titleClass="text-xxs"
             />}
             {shouldDisplayFinding(facialFindings.facialHair) && <InfoCard 
               title="Facial Hair" 
               value={facialFindings.facialHair} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-blue-400"
+              accentColorClass="text-sky-400"
               textClass="text-sm" titleClass="text-xxs"
             />}
             {shouldDisplayFinding(facialFindings.hairlineRecessionBaldness) && <InfoCard 
@@ -581,14 +594,14 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
               title="Visible Scars Overview" 
               value={facialFindings.visibleScarsOverview} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-red-400"
+              accentColorClass="text-rose-400"
               textClass="text-sm" titleClass="text-xxs"
             />}
             {shouldDisplayFinding(facialFindings.visibleMolesOverview) && <InfoCard 
               title="Visible Moles Overview" 
               value={facialFindings.visibleMolesOverview} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-amber-500"
+              accentColorClass="text-amber-300"
               textClass="text-sm" titleClass="text-xxs"
             />}
             {shouldDisplayFinding(facialFindings.visibleBruises) && <InfoCard 
@@ -602,42 +615,48 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
               title="Dark Circles Overview" 
               value={facialFindings.darkCirclesOverview} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-slate-400"
+              accentColorClass="text-slate-300"
               textClass="text-sm" titleClass="text-xxs"
             />}
             {shouldDisplayFinding(facialFindings.acnePresenceAndType) && <InfoCard 
               title="Acne Presence & Type" 
               value={facialFindings.acnePresenceAndType} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-yellow-400" 
+              accentColorClass="text-amber-300"
               textClass="text-sm" titleClass="text-xxs"
             />}
             {shouldDisplayFinding(facialFindings.acneSeverityCount) && <InfoCard 
               title="Acne Severity & Count" 
               value={facialFindings.acneSeverityCount} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-orange-400" 
+              accentColorClass="text-orange-400"
               textClass="text-sm" titleClass="text-xxs"
             />}
-            {shouldDisplayFinding(facialFindings.rosaceaLikePatterns) && <InfoCard 
-              title="Rosacea-like Patterns" 
-              value={facialFindings.rosaceaLikePatterns} 
-              className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-red-400" 
-              textClass="text-sm" titleClass="text-xxs"
-            />}
+            {(() => {
+              const lesionsText = getFacialLesionsDisplay(facialFindings);
+              return (
+                <InfoCard
+                  title="Facial Lesions or Rashes"
+                  value={lesionsText}
+                  className="bg-transparent shadow-none border-none p-0 !text-left"
+                  accentColorClass={lesionsText === 'None' ? 'text-emerald-400' : 'text-rose-400'}
+                  textClass="text-sm"
+                  titleClass="text-xxs"
+                />
+              );
+            })()}
             {shouldDisplayFinding(facialFindings.visibleDehydrationSigns) && <InfoCard 
               title="Dehydration Signs" 
               value={facialFindings.visibleDehydrationSigns} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-blue-400"
+              accentColorClass="text-sky-400"
               textClass="text-sm" titleClass="text-xxs"
             />}
             {shouldDisplayFinding(facialFindings.visualOiliness) && <InfoCard 
               title="Visual Oiliness" 
               value={facialFindings.visualOiliness} 
               className="bg-transparent shadow-none border-none p-0 !text-left" 
-              accentColorClass="text-green-400"
+              accentColorClass="text-emerald-400"
               textClass="text-sm" titleClass="text-xxs"
             />}
           </div>

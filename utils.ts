@@ -1,7 +1,7 @@
 
 // utils.ts
 
-import { WrinklesFineLinesDetailed, WrinkleAreaDetail, FitzpatrickSunSafety } from './types';
+import { WrinklesFineLinesDetailed, WrinkleAreaDetail, FitzpatrickSunSafety, FacialFindings } from './types';
 
 
 export interface ParsedScore {
@@ -302,21 +302,67 @@ export const getWrinkleProminenceColorHex = (value: number, max: number): string
   return '#ef4444'; 
 };
 
-export const getScoreGradientStops = (hex: string): { from: string; mid: string; to: string } => {
+export const getScoreGradientStops = (
+  hex: string
+): { from: string; mid: string; crest: string; to: string } => {
   switch (hex.toLowerCase()) {
     case '#22c55e':
-      return { from: '#10b981', mid: '#22c55e', to: '#2dd4bf' };
+    case '#16a34a':
+      return { from: '#15803d', mid: '#16a34a', crest: '#4ade80', to: '#22c55e' };
     case '#60a5fa':
-      return { from: '#3b82f6', mid: '#60a5fa', to: '#00f5d4' };
+    case '#0284c7':
+    case '#2563eb':
+      return { from: '#1d4ed8', mid: '#2563eb', crest: '#93c5fd', to: '#3b82f6' };
     case '#eab308':
-      return { from: '#f59e0b', mid: '#eab308', to: '#fde047' };
+    case '#ca8a04':
+      return { from: '#a16207', mid: '#ca8a04', crest: '#fde047', to: '#eab308' };
     case '#ff8c00':
-      return { from: '#ea580c', mid: '#ff8c00', to: '#fbbf24' };
+    case '#ea580c':
+      return { from: '#c2410c', mid: '#ea580c', crest: '#fdba74', to: '#f97316' };
     case '#ef4444':
-      return { from: '#dc2626', mid: '#ef4444', to: '#fb7185' };
+    case '#dc2626':
+      return { from: '#991b1b', mid: '#dc2626', crest: '#fca5a5', to: '#ef4444' };
     default:
-      return { from: '#0ea5e9', mid: hex, to: '#00f5d4' };
+      return { from: '#0f766e', mid: '#0d9488', crest: '#5eead4', to: '#14b8a6' };
   }
+};
+
+export const buildWaveGradientCss = (stops: {
+  from: string;
+  mid: string;
+  crest: string;
+  to: string;
+}): { backgroundImage: string; backgroundSize: string } => ({
+  backgroundImage: `linear-gradient(90deg, ${stops.from} 0%, ${stops.mid} 12.5%, ${stops.crest} 25%, ${stops.to} 37.5%, ${stops.from} 50%, ${stops.mid} 62.5%, ${stops.crest} 75%, ${stops.to} 87.5%, ${stops.from} 100%)`,
+  backgroundSize: '200% 100%',
+});
+
+export const getFacialLesionsDisplay = (findings?: FacialFindings | null): string => {
+  if (!findings) return 'None';
+  const neutralPattern =
+    /^(?:none|none observed|unremarkable|n\/a|not detected|no significant findings|not enough visual information|no clear rosacea-like patterns detected\.?|no clear lesions(?: or rashes)?(?: detected| observed)?\.?)$/i;
+
+  const primaryRaw = (findings.facialLesionsOrRashes || findings.rosaceaLikePatterns || '').trim();
+  if (primaryRaw && !neutralPattern.test(primaryRaw)) {
+    return primaryRaw;
+  }
+
+  const supplemental: string[] = [];
+  const checkAndAdd = (label: string, val?: string) => {
+    const clean = val?.trim();
+    if (clean && !neutralPattern.test(clean) && !/^(?:none|no )/i.test(clean)) {
+      supplemental.push(`${label}: ${clean}`);
+    }
+  };
+  checkAndAdd('Acne', findings.acnePresenceAndType);
+  checkAndAdd('Scars', findings.visibleScarsOverview);
+  checkAndAdd('Moles', findings.visibleMolesOverview);
+  checkAndAdd('Bruises', findings.visibleBruises);
+
+  if (supplemental.length > 0) {
+    return supplemental.join('; ');
+  }
+  return 'None';
 };
 
 

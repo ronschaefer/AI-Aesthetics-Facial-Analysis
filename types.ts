@@ -89,7 +89,8 @@ export interface FacialFindings {
   darkCirclesOverview: string;
   acnePresenceAndType: string;
   acneSeverityCount: string;
-  rosaceaLikePatterns: string; 
+  facialLesionsOrRashes: string;
+  rosaceaLikePatterns?: string;
   visibleDehydrationSigns: string; 
   visualOiliness: string; 
   imageRealismAssessment?: string; // New field for image realism/retouching assessment
@@ -164,6 +165,8 @@ export interface GeminiApiResponse extends Partial<AnalysisReport> {
 // X. Treatment Recommendations
 export interface PrimaryRecommendation {
   serviceName: string;
+  serviceId?: string;
+  treatmentArea?: string;
   reasoning: string;
   expectedOutcome: string;
 }

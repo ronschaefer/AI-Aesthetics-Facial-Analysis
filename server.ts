@@ -233,6 +233,7 @@ const STREAM_FIELD_LABELS: Record<string, string> = {
   eyeColor: 'Eye Profile',
   generalFaceShape: 'Facial Structure',
   darkCirclesOverview: 'Under-Eye Evaluation',
+  facialLesionsOrRashes: 'Facial Lesions & Rashes',
   serviceName: 'Treatment Match',
   expectedOutcome: 'Expected Outcome',
   overallStrategy: 'Consultation Plan',

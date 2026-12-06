@@ -40,50 +40,71 @@ const AmbientScanBackground: React.FC<AmbientScanBackgroundProps> = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      // Deep obsidian base with radial cyan clinical glow
-      ctx.fillStyle = '#040914';
+      // Deep dark emerald-forest green canvas base
+      const baseGrad = ctx.createLinearGradient(0, 0, width, height);
+      baseGrad.addColorStop(0, '#03130f');
+      baseGrad.addColorStop(0.5, '#06221a');
+      baseGrad.addColorStop(1, '#041611');
+      ctx.fillStyle = baseGrad;
       ctx.fillRect(0, 0, width, height);
 
-      const radial = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.45,
-        30,
-        width * 0.5,
-        height * 0.45,
-        Math.max(width, height) * 0.65
+      // Subtle emerald-teal radial horizon glows
+      const topGlow = ctx.createRadialGradient(
+        width * 0.25,
+        height * 0.18,
+        20,
+        width * 0.25,
+        height * 0.18,
+        Math.max(width, height) * 0.55
       );
-      radial.addColorStop(0, 'rgba(14, 116, 144, 0.16)');
-      radial.addColorStop(0.55, 'rgba(15, 23, 42, 0.12)');
-      radial.addColorStop(1, 'rgba(4, 9, 20, 0)');
-      ctx.fillStyle = radial;
+      topGlow.addColorStop(0, 'rgba(16, 94, 74, 0.34)');
+      topGlow.addColorStop(0.55, 'rgba(13, 148, 136, 0.12)');
+      topGlow.addColorStop(1, 'rgba(3, 19, 15, 0)');
+      ctx.fillStyle = topGlow;
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle architectural blueprint grid
-      const gridStep = Math.max(36, Math.min(52, Math.round(Math.min(width, height) / 18)));
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.032)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let gx = (width % gridStep) / 2; gx < width; gx += gridStep) {
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, height);
-      }
-      for (let gy = (height % gridStep) / 2; gy < height; gy += gridStep) {
-        ctx.moveTo(0, gy);
-        ctx.lineTo(width, gy);
-      }
-      ctx.stroke();
+      const centerGlow = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.45,
+        20,
+        width * 0.5,
+        height * 0.45,
+        Math.max(width, height) * 0.48
+      );
+      centerGlow.addColorStop(0, 'rgba(0, 245, 212, 0.065)');
+      centerGlow.addColorStop(0.6, 'rgba(16, 185, 129, 0.04)');
+      centerGlow.addColorStop(1, 'rgba(3, 19, 15, 0)');
+      ctx.fillStyle = centerGlow;
+      ctx.fillRect(0, 0, width, height);
 
-      // Subtle animated outer-margin bokeh particles matching diagnostic reference
-      for (let i = 0; i < 16; i++) {
+      // Subtle architectural HUD hairline grid
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.04)';
+      ctx.lineWidth = 1;
+      const step = 64;
+      for (let x = 0; x < width; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < height; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      // Quiet bioluminescent emerald-teal telemetry motes along outer margins
+      for (let i = 0; i < 14; i++) {
         const sideLeft = i % 2 === 0;
         const px = sideLeft
-          ? width * (0.014 + ((i * 19) % 7) * 0.008)
-          : width * (0.986 - ((i * 17) % 7) * 0.008);
-        const py = ((height * ((i * 0.137 + seconds * 0.011) % 1)) + height) % height;
-        const br = 7 + (i % 4) * 5;
+          ? width * (0.015 + ((i * 19) % 6) * 0.008)
+          : width * (0.985 - ((i * 17) % 6) * 0.008);
+        const py = ((height * ((i * 0.14 + seconds * 0.008) % 1)) + height) % height;
+        const br = 6 + (i % 4) * 4;
         const bg = ctx.createRadialGradient(px, py, 0, px, py, br);
-        bg.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
-        bg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        bg.addColorStop(0, i % 3 === 0 ? 'rgba(52, 211, 153, 0.18)' : 'rgba(0, 245, 212, 0.16)');
+        bg.addColorStop(1, 'rgba(0, 245, 212, 0)');
         ctx.fillStyle = bg;
         ctx.beginPath();
         ctx.arc(px, py, br, 0, Math.PI * 2);
