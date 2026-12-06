@@ -5,7 +5,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import * as faceapi from 'face-api.js';
 import html2canvas from 'html2canvas'; 
 import { AnalysisReport, TreatmentRecommendationReport, WrinkleAreaDetail, PrimaryRecommendation, OverallSummary, AgeYouthfulness, WrinklesFineLinesDetailed, PigmentationIrregularities, SkinTextureSurfaceIrregularities, VisibleRednessVascularity, FitzpatrickSunSafety, FacialFindings, AdditionalObservations } from './types'; 
-import { analyzeFace, getTreatmentRecommendations, fetchLmStudioModels, type AiProvider } from './services/geminiService';
+import { analyzeFace, getTreatmentRecommendations, fetchLmStudioModels, type AiProvider, type AiProgressUpdate } from './services/geminiService';
 import { parseScoreValue, ParsedScore, getScoreHexColor, generateHtmlMiniGauge, generateHtmlWrinkleBarChart, generateHtmlFitzpatrickScale, parseFacialAge, parseLifeExpectancyRemaining, getWrinkleProminenceColorHex } from './utils'; 
 import ImageUploader from './components/ImageUploader';
 import ReportDisplay from './components/ReportDisplay';
@@ -16,6 +16,7 @@ import ImageWithLandmarksCanvas from './components/ImageWithLandmarksCanvas';
 import TreatmentRecommendationsDisplay from './components/TreatmentRecommendationsDisplay';
 import TreatmentTechSpinner from './components/TreatmentTechSpinner';
 import AmbientScanBackground from './components/AmbientScanBackground';
+import LiveAiFeed, { type LiveAiFeedItem } from './components/LiveAiFeed';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/';
 
@@ -62,6 +63,8 @@ const App: React.FC = () => {
   const [lmStudioModels, setLmStudioModels] = useState<string[]>([]);
   const [isTestingLmStudio, setIsTestingLmStudio] = useState<boolean>(false);
   const [lmStudioFeedback, setLmStudioFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [liveFeedItems, setLiveFeedItems] = useState<LiveAiFeedItem[]>([]);
+  const feedIdRef = useRef<number>(0);
   const [isAnimatingLandmarks, setIsAnimatingLandmarks] = useState<boolean>(false);
   const [lastAnalyzedImageBase64, setLastAnalyzedImageBase64] = useState<string | null>(null);
   const [isTextCopied, setIsTextCopied] = useState<boolean>(false);
@@ -158,6 +161,7 @@ const App: React.FC = () => {
     setRecommendationError(null);
     setAnalysisReport(null);
     setTreatmentRecommendations(null);
+    setLiveFeedItems([]);
     setShowReportSection(false);
     setImageBase64(null);
     setCroppedImageElement(null); 
@@ -225,7 +229,7 @@ const App: React.FC = () => {
           return;
         }
         ctx.drawImage(image, cropX, cropY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-        const croppedImageDataUrl = faceCanvas.toDataURL('image/jpeg');
+        const croppedImageDataUrl = faceCanvas.toDataURL('image/jpeg', 0.92);
         setCropBox({ x: cropX, y: cropY, width: cropWidth, height: cropHeight }); 
 
         const croppedImg = new Image();
@@ -234,7 +238,20 @@ const App: React.FC = () => {
           setAnalysisError(null); 
         };
         croppedImg.src = croppedImageDataUrl;
-        setImageBase64(croppedImageDataUrl.split(',')[1]);
+
+        // Resize AI payload cleanly (max 1024px) to speed up analysis and avoid large-upload timeouts
+        const maxAiDim = 1024;
+        const aiScale = Math.min(1, maxAiDim / Math.max(cropWidth, cropHeight));
+        const aiCanvas = document.createElement('canvas');
+        aiCanvas.width = Math.max(1, Math.round(cropWidth * aiScale));
+        aiCanvas.height = Math.max(1, Math.round(cropHeight * aiScale));
+        const aiCtx = aiCanvas.getContext('2d');
+        if (aiCtx) {
+          aiCtx.drawImage(faceCanvas, 0, 0, aiCanvas.width, aiCanvas.height);
+          setImageBase64(aiCanvas.toDataURL('image/jpeg', 0.86).split(',')[1]);
+        } else {
+          setImageBase64(croppedImageDataUrl.split(',')[1]);
+        }
       } catch (err) {
         console.error("Error processing image for face detection:", err);
         setAnalysisError("An error occurred while processing the image for face detection.");
@@ -306,6 +323,18 @@ const App: React.FC = () => {
     setIsExportingImage(false);
     setCompletionSoundPlayedForCurrentReport(false); 
     setFacialAnalysisCompleted(false); 
+    setLiveFeedItems([]);
+
+    const pushFeedItem = (update: AiProgressUpdate) => {
+      feedIdRef.current += 1;
+      const nextItem: LiveAiFeedItem = {
+        id: feedIdRef.current,
+        label: update.label,
+        text: update.text,
+        isSnippet: update.isSnippet,
+      };
+      setLiveFeedItems((prev) => [...prev.slice(-40), nextItem]);
+    };
 
     setIsAnimatingLandmarks(false); 
     await new Promise(resolve => requestAnimationFrame(resolve)); 
@@ -320,7 +349,7 @@ const App: React.FC = () => {
         : { aiProvider: 'gemini' as const };
 
     try {
-      const report = await analyzeFace(imageBase64, providerConfig);
+      const report = await analyzeFace(imageBase64, providerConfig, pushFeedItem);
       setAnalysisReport(report);
       setLastAnalyzedImageBase64(imageBase64); 
       setIsLoadingAnalysis(false); 
@@ -328,7 +357,7 @@ const App: React.FC = () => {
       setIsFetchingRecommendations(true);
       setRecommendationError(null);
       try {
-        const recs = await getTreatmentRecommendations(report, providerConfig);
+        const recs = await getTreatmentRecommendations(report, providerConfig, pushFeedItem);
         setTreatmentRecommendations(recs);
       } catch (err) {
         if (err instanceof Error) setRecommendationError(err.message);
@@ -1302,7 +1331,7 @@ const App: React.FC = () => {
         )}
 
         {croppedImageElement && !isProcessingImage && (
-          <div className="my-6 flex justify-center" aria-label="Image preview area">
+          <div className="my-6 flex flex-col items-center" aria-label="Image preview area">
             <figure className="border border-dashboard-border rounded-lg p-1 shadow-lg w-full max-h-[75vh] flex justify-center items-center bg-black/20">
               <ImageWithLandmarksCanvas
                 image={croppedImageElement}
@@ -1315,6 +1344,11 @@ const App: React.FC = () => {
                 facialAnalysisCompleted={facialAnalysisCompleted} 
               />
             </figure>
+            <LiveAiFeed
+              items={liveFeedItems}
+              isActive={isLoadingAnalysis || isFetchingRecommendations}
+              phaseTitle={isLoadingAnalysis ? 'AI Facial Analysis Running' : 'Personalizing Treatment Plan'}
+            />
           </div>
         )}
         

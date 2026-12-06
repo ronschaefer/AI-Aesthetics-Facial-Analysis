@@ -130,6 +130,19 @@
     animation: spin-slow 3s linear infinite;
   }
 
+  @keyframes liveScanSweep {
+    0% {
+      transform: translateX(-110%);
+    }
+    100% {
+      transform: translateX(340%);
+    }
+  }
+  .live-scan-bar {
+    background: linear-gradient(90deg, #60a5fa, #00f5d4, #60a5fa);
+    animation: liveScanSweep 1.6s ease-in-out infinite;
+  }
+
   /* Dashboard Specific Styles */
   .dashboard-panel {
     background-color: var(--dashboard-panel-bg, rgba(15, 23, 42, 0.75)); 
