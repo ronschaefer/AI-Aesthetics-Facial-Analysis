@@ -1,0 +1,11 @@
+{
+  "name": "AI Face Analysis Exp",
+  "description": "An application that analyzes a facial image using Gemini API and provides an aesthetic report.  You are an expert MD in aesthetics with 20 years of experience and are able to recommend the best treatments based on the results of the face analysis. ",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "prompt": "",
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
