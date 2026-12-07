@@ -1617,9 +1617,6 @@ const App: React.FC = () => {
               <div className="pointer-events-none absolute top-3 left-10 z-10 font-orbitron text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded text-[#00f5d4] bg-slate-900/85 border border-slate-700/80">
                 AI Active Scan
               </div>
-              <div className="pointer-events-none absolute bottom-3 right-10 z-10 font-orbitron text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded text-sky-300 bg-slate-900/85 border border-slate-700/80">
-                Profile: {detectedHeadGender === 'male' ? 'Male' : 'Female'}
-              </div>
 
               {!modelsLoaded && !analysisError && (
                 <p className="text-sm text-sky-300 font-semibold animate-pulse font-orbitron z-10">

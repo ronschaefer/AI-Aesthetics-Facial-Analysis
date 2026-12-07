@@ -1,105 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 interface HolographicHeadViewportProps {
   headGender?: 'female' | 'male';
 }
 
-// Clip geometry cleanly along an anatomical jawline / skull-base plane so only the head renders (no neck or shoulders)
-function clipHeadAboveJawPlane(srcGeo: THREE.BufferGeometry): THREE.BufferGeometry {
-  const nonIndexed = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
-  const posAttr = nonIndexed.getAttribute('position') as THREE.BufferAttribute;
-  let normAttr = nonIndexed.getAttribute('normal') as THREE.BufferAttribute | undefined;
-  if (!normAttr) {
-    nonIndexed.computeVertexNormals();
-    normAttr = nonIndexed.getAttribute('normal') as THREE.BufferAttribute;
-  }
-
-  // Plane: y - (-0.58 - 0.215 * z) >= 0 (keeps full chin at z>1.2, trims neck column & shoulders underneath)
-  const signedDist = (y: number, z: number) => y - (-0.58 - 0.215 * z);
-
-  type Vert = { x: number; y: number; z: number; nx: number; ny: number; nz: number; d: number };
-  const outPos: number[] = [];
-  const outNorm: number[] = [];
-
-  const pushTri = (a: Vert, b: Vert, c: Vert) => {
-    outPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-    outNorm.push(a.nx, a.ny, a.nz, b.nx, b.ny, b.nz, c.nx, c.ny, c.nz);
-  };
-
-  const interp = (a: Vert, b: Vert): Vert => {
-    const t = a.d / (a.d - b.d || 1e-6);
-    const nx = a.nx + (b.nx - a.nx) * t;
-    const ny = a.ny + (b.ny - a.ny) * t;
-    const nz = a.nz + (b.nz - a.nz) * t;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    return {
-      x: a.x + (b.x - a.x) * t,
-      y: a.y + (b.y - a.y) * t,
-      z: a.z + (b.z - a.z) * t,
-      nx: nx / len,
-      ny: ny / len,
-      nz: nz / len,
-      d: 0,
-    };
-  };
-
-  for (let i = 0; i + 2 < posAttr.count; i += 3) {
-    const verts: Vert[] = [0, 1, 2].map((k) => {
-      const idx = i + k;
-      const x = posAttr.getX(idx);
-      const y = posAttr.getY(idx);
-      const z = posAttr.getZ(idx);
-      return {
-        x,
-        y,
-        z,
-        nx: normAttr.getX(idx),
-        ny: normAttr.getY(idx),
-        nz: normAttr.getZ(idx),
-        d: signedDist(y, z),
-      };
-    });
-
-    const inside = verts.filter((v) => v.d >= 0);
-    if (inside.length === 0) continue;
-    if (inside.length === 3) {
-      pushTri(verts[0], verts[1], verts[2]);
-      continue;
-    }
-
-    // Sutherland-Hodgman polygon clip against plane d >= 0 -> 3 or 4 vertices
-    const poly: Vert[] = [];
-    for (let k = 0; k < 3; k++) {
-      const curr = verts[k];
-      const next = verts[(k + 1) % 3];
-      if (curr.d >= 0) poly.push(curr);
-      if ((curr.d >= 0) !== (next.d >= 0)) {
-        poly.push(interp(curr, next));
-      }
-    }
-    if (poly.length >= 3) {
-      pushTri(poly[0], poly[1], poly[2]);
-      if (poly.length === 4) {
-        pushTri(poly[0], poly[2], poly[3]);
-      }
-    }
-  }
-
-  nonIndexed.dispose();
-
-  const clipped = new THREE.BufferGeometry();
-  clipped.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
-  clipped.setAttribute('normal', new THREE.Float32BufferAttribute(outNorm, 3));
-  clipped.computeBoundingBox();
-  clipped.computeBoundingSphere();
-  return clipped;
-}
-
-const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
-  headGender = 'female',
-}) => {
+const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -146,11 +54,11 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
     renderer.setClearColor(0x0a1425, 0);
     container.appendChild(renderer.domElement);
 
-    // Subtle holographic studio lighting for the scanned 3D head mesh
-    const ambientLight = new THREE.AmbientLight(0x1e3a5f, 1.05);
+    // Subtle holographic studio lighting for the 3D head mesh
+    const ambientLight = new THREE.AmbientLight(0x1e3a5f, 1.15);
     scene.add(ambientLight);
 
-    const keyLight = new THREE.DirectionalLight(0x67e8f9, 1.35);
+    const keyLight = new THREE.DirectionalLight(0x67e8f9, 1.4);
     keyLight.position.set(2.0, 2.5, 3.2);
     scene.add(keyLight);
 
@@ -158,7 +66,7 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
     rimLeft.position.set(-3.0, 0.8, -1.8);
     scene.add(rimLeft);
 
-    const rimRight = new THREE.DirectionalLight(0x60a5fa, 0.9);
+    const rimRight = new THREE.DirectionalLight(0x60a5fa, 0.95);
     rimRight.position.set(2.8, -0.6, -2.0);
     scene.add(rimRight);
 
@@ -170,9 +78,9 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
 
     const coreMat = new THREE.MeshPhongMaterial({
       color: 0x0b1a30,
-      emissive: 0x051020,
+      emissive: 0x061326,
       specular: 0x00f5d4,
-      shininess: 36,
+      shininess: 38,
       transparent: true,
       opacity: 0.78,
       side: THREE.DoubleSide,
@@ -186,13 +94,28 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
       transparent: true,
       opacity: 0.25,
     });
-    disposableMats.push(coreMat, wireMat);
+    const eyeCoreMat = new THREE.MeshPhongMaterial({
+      color: 0x0f2744,
+      emissive: 0x0b3954,
+      specular: 0x67e8f9,
+      shininess: 64,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const eyeWireMat = new THREE.MeshBasicMaterial({
+      color: 0x67e8f9,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.34,
+    });
+    disposableMats.push(coreMat, wireMat, eyeCoreMat, eyeWireMat);
 
-    // Load real 3D laser-scanned human head mesh (LeePerrySmith.glb) & crop cleanly to head only
+    // Load head-only sculpted female 3D head mesh (facecap.glb) with no neck or shoulders
     let disposed = false;
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
     loader.load(
-      '/models/LeePerrySmith.glb',
+      '/models/facecap.glb',
       (gltf) => {
         if (disposed) {
           gltf.scene.traverse((obj) => {
@@ -203,31 +126,66 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
           return;
         }
 
-        const modelRoot = new THREE.Group();
-        const genderWidthFactor = headGender === 'male' ? 1.02 : 0.96;
-
+        const meshesToStyle: Array<{ mesh: THREE.Mesh; kind: 'head' | 'eye' | 'teeth' }> = [];
         gltf.scene.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (!mesh.isMesh || !mesh.geometry) return;
-
-          const headGeo = clipHeadAboveJawPlane(mesh.geometry);
-          mesh.geometry.dispose();
-          disposableGeos.push(headGeo);
-
-          const coreMesh = new THREE.Mesh(headGeo, coreMat);
-          coreMesh.position.copy(mesh.position);
-          coreMesh.rotation.copy(mesh.rotation);
-          coreMesh.scale.copy(mesh.scale);
-          modelRoot.add(coreMesh);
-
-          const wireMesh = new THREE.Mesh(headGeo, wireMat);
-          wireMesh.position.copy(mesh.position);
-          wireMesh.rotation.copy(mesh.rotation);
-          wireMesh.scale.copy(mesh.scale).multiplyScalar(1.0015);
-          modelRoot.add(wireMesh);
+          let cur: THREE.Object3D | null = mesh;
+          let kind: 'head' | 'eye' | 'teeth' = 'head';
+          while (cur) {
+            if (/teeth/i.test(cur.name)) {
+              kind = 'teeth';
+              break;
+            }
+            if (/eye/i.test(cur.name)) {
+              kind = 'eye';
+              break;
+            }
+            cur = cur.parent;
+          }
+          meshesToStyle.push({ mesh, kind });
         });
 
+        for (const { mesh, kind } of meshesToStyle) {
+          const origMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          origMats.forEach((m) => m?.dispose?.());
+
+          if (kind === 'teeth') {
+            mesh.visible = false;
+            mesh.geometry.dispose();
+            continue;
+          }
+
+          if (!mesh.geometry.attributes.normal) {
+            mesh.geometry.computeVertexNormals();
+          }
+          disposableGeos.push(mesh.geometry);
+
+          if (kind === 'eye') {
+            mesh.material = eyeCoreMat;
+            if (mesh.parent) {
+              const eyeWire = new THREE.Mesh(mesh.geometry, eyeWireMat);
+              eyeWire.position.copy(mesh.position);
+              eyeWire.rotation.copy(mesh.rotation);
+              eyeWire.scale.copy(mesh.scale).multiplyScalar(1.002);
+              mesh.parent.add(eyeWire);
+            }
+          } else {
+            mesh.material = coreMat;
+            if (mesh.parent) {
+              const wireMesh = new THREE.Mesh(mesh.geometry, wireMat);
+              wireMesh.position.copy(mesh.position);
+              wireMesh.rotation.copy(mesh.rotation);
+              wireMesh.scale.copy(mesh.scale).multiplyScalar(1.0015);
+              mesh.parent.add(wireMesh);
+            }
+          }
+        }
+
+        const modelRoot = new THREE.Group();
+        modelRoot.add(gltf.scene);
         modelRoot.updateMatrixWorld(true);
+
         const box = new THREE.Box3().setFromObject(modelRoot);
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
@@ -236,10 +194,11 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
 
         const maxDim = Math.max(size.x, size.y, size.z, 0.001);
         const normScale = 1.85 / maxDim;
+        const widthFactor = 0.95;
 
-        modelRoot.scale.set(normScale * genderWidthFactor, normScale, normScale);
+        modelRoot.scale.set(normScale * widthFactor, normScale, normScale);
         modelRoot.position.set(
-          -center.x * normScale * genderWidthFactor,
+          -center.x * normScale * widthFactor,
           -center.y * normScale + 0.04,
           -center.z * normScale
         );
@@ -247,7 +206,7 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
       },
       undefined,
       (err) => {
-        console.warn('Unable to load LeePerrySmith 3D head mesh:', err);
+        console.warn('Unable to load 3D head mesh:', err);
         if (!disposed) setWebglUnavailable(true);
       }
     );
@@ -362,7 +321,7 @@ const HolographicHeadViewport: React.FC<HolographicHeadViewportProps> = ({
         container.removeChild(domElem);
       }
     };
-  }, [headGender]);
+  }, []);
 
   if (webglUnavailable) {
     return (
