@@ -41,7 +41,7 @@ export const BOTOX_OAHU_PRICE_CATALOG: Record<string, BotoxOahuCatalogEntry> = {
   standard_botox: {
     serviceId: 'standard_botox',
     clinicService: 'Standard cosmetic Botox',
-    defaultPrice: '$387 average per visit at Botox Oahu. Actual cost depends on units and injector.',
+    defaultPrice: '$380 average per visit (costs vary depending on units and injector).',
   },
   botox_nurse: {
     serviceId: 'botox_nurse',
@@ -384,87 +384,89 @@ export function buildDailyHabitsForReport(report: AnalysisReport): DailyHabitsRe
     /(dry|flak|dehydrat|tight|rough)/.test(dryText) &&
     !/^(?:none|no |very smooth)/.test(dryText);
 
+  const oilyOrPoresText = `${report.facialFindings?.visualOiliness || ''} ${report.skinTextureSurfaceIrregularities?.poreVisibility || ''}`.toLowerCase();
+  const hasOilyOrPoreCues =
+    !hasImageLimitation &&
+    /(oily|shine|enlarged|prominent|visible pore|congestion|t-zone)/.test(oilyOrPoresText) &&
+    !/^(?:none observed|minimal)/.test(oilyOrPoresText);
+
   const pigText = `${report.pigmentationIrregularities?.overallPigmentationUniformityScore || ''} ${report.pigmentationIrregularities?.sunspotsLentigines || ''} ${report.pigmentationIrregularities?.melasmaLikePigmentation || ''}`.toLowerCase();
   const hasUnevenTone =
     !hasImageLimitation &&
-    /(uneven|spot|lentig|melasma|hyperpigment|discoloration|moderate|significant)/.test(pigText) &&
+    /(uneven|spot|lentig|melasma|hyperpigment|discoloration|moderate|significant|freckle)/.test(pigText) &&
     !/none observed/.test(pigText);
 
-  const facialHairText = (report.facialFindings?.facialHair || '').toLowerCase();
-  const rednessText = (report.visibleRednessVascularity?.inflammationIndicatorsVisible || '').toLowerCase();
-  const hasShavingCues =
+  const rednessText = `${report.visibleRednessVascularity?.generalizedErythema || ''} ${report.visibleRednessVascularity?.inflammationIndicatorsVisible || ''}`.toLowerCase();
+  const hasRednessCues =
     !hasImageLimitation &&
-    facialHairText.length > 0 &&
-    !/none|n\/a/.test(facialHairText) &&
-    /(stubble|beard|chin|shav|irritat|bump|redness)/.test(`${facialHairText} ${rednessText}`);
+    /(erythema|flushed|redness|rosacea|capillar|irritat|sensitiv)/.test(rednessText) &&
+    !/none observed|no clear/.test(rednessText);
 
-  let skinHabit: DailyHabitItem;
-  if (looksDryOrFlaky) {
-    skinHabit = {
-      topic: 'Skin',
-      text: 'Apply a fragrance-free moisturizer after washing. If your skin often feels tight or flaky, try a cream.',
-    };
-  } else if (hasUnevenTone) {
-    skinHabit = {
-      topic: 'Skin',
-      text: 'If uneven tone is a concern, consider a tinted broad-spectrum sunscreen with iron oxides.',
-    };
-  } else if (hasShavingCues) {
-    skinHabit = {
-      topic: 'Skin',
-      text: 'If you shave this area, soften the hair with warm water and shave in the direction it grows.',
-    };
-  } else {
-    skinHabit = {
-      topic: 'Skin',
-      text: 'Use a gentle cleanser and moisturizer. For outdoor time, choose broad-spectrum SPF 30+ and add a hat.',
-    };
-  }
+  const darkCircleText = (report.facialFindings?.darkCirclesOverview || '').toLowerCase();
+  const hasUnderEyeCues =
+    !hasImageLimitation &&
+    /(dark circle|puffiness|bag|hollow|tired|shadow)/.test(darkCircleText) &&
+    !/none observed|minimal shadowing/.test(darkCircleText);
 
-  // Deterministic rotation seed so reports rotate concisely across approved wellness guidance
-  const seedStr = `${report.overallSummary?.estimatedFacialAge || ''}-${report.overallSummary?.AIAestheticsScore || ''}-${report.facialFindings?.generalFaceShape || ''}`;
-  let seed = 0;
-  for (let i = 0; i < seedStr.length; i++) {
-    seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
-  }
+  const uvDefenseHabit: DailyHabitItem = hasUnevenTone
+    ? {
+        topic: 'Sun & Pigment Defense',
+        text: 'Apply a tinted broad-spectrum SPF 30–50+ with iron oxides every morning, reapply outdoors, and pair with a vitamin C antioxidant serum.',
+      }
+    : {
+        topic: 'Daily UV Protection',
+        text: 'Wear broad-spectrum SPF 30–50+ daily—even on cloudy Hawaii days—and add UPF shade or a wide-brim hat during midday sun.',
+      };
 
-  const lifestylePool: DailyHabitItem[] = [
-    {
-      topic: 'Movement',
-      text: 'Start with a short walk and build toward 150 minutes of moderate activity and two days of strength training a week, as your abilities allow.',
-    },
-    {
-      topic: 'Sleep',
-      text: 'Keep a regular sleep schedule and aim for at least seven hours a night.',
-    },
-    {
-      topic: 'Balance',
-      text: 'If you’re 65 or older, add balance activities during the week.',
-    },
-  ];
+  const barrierHabit: DailyHabitItem = hasRednessCues
+    ? {
+        topic: 'Calm Skin Barrier',
+        text: 'Cleanse gently with lukewarm water and use a fragrance-free ceramide moisturizer while avoiding harsh physical scrubs or fragranced toners.',
+      }
+    : looksDryOrFlaky
+    ? {
+        topic: 'Moisture & Retinoids',
+        text: 'Seal hydration with a fragrance-free ceramide cream on damp skin and introduce a gentle evening retinoid 2–3 nights weekly for cell turnover.',
+      }
+    : hasOilyOrPoreCues
+    ? {
+        topic: 'Pore & Collagen Care',
+        text: 'Use a lightweight non-comedogenic moisturizer by day and a gentle night retinoid or niacinamide serum to refine pores and support collagen.',
+      }
+    : {
+        topic: 'Retinoid & Hydration',
+        text: 'Support collagen renewal with a pea-sized evening retinoid balanced by a ceramide barrier moisturizer to keep texture smooth and supple.',
+      };
 
-  const nutritionAndNotesPool: DailyHabitItem[] = [
-    {
-      topic: 'Nutrition',
-      text: 'Include a protein source and colorful produce with meals. Try fish, eggs, or tofu with guava, papaya, or bell peppers.',
-    },
-    {
-      topic: 'Strength',
-      text: 'If building strength is a goal, ask your clinician whether creatine monohydrate makes sense alongside resistance training.',
-    },
-    {
-      topic: 'Supplements',
-      text: 'Evidence for oral collagen and skin aging is mixed. Biotin has little evidence for routine beauty use and can interfere with some blood tests.',
-    },
-  ];
+  const sleepHabit: DailyHabitItem = hasUnderEyeCues
+    ? {
+        topic: 'Sleep & Under-Eye Rest',
+        text: 'Aim for 7–8 consistent hours of sleep slightly elevated on a clean pillowcase to ease morning under-eye fluid retention and dullness.',
+      }
+    : {
+        topic: 'Restorative Sleep',
+        text: 'Keep a steady 7–8 hour sleep schedule so overnight cellular repair and natural growth-hormone collagen synthesis stay optimal.',
+      };
 
-  const lifestyleHabit = lifestylePool[seed % lifestylePool.length];
-  const thirdHabit = nutritionAndNotesPool[seed % nutritionAndNotesPool.length];
+  const nutritionHabit: DailyHabitItem = {
+    topic: 'Anti-Glycation Nutrition',
+    text: 'Center meals on quality protein (fish, eggs, tofu) and colorful antioxidant produce (papaya, berries, greens) while limiting refined sugars that stiffen collagen.',
+  };
+
+  const movementHabit: DailyHabitItem = {
+    topic: 'Strength & Circulation',
+    text: 'Combine 150 minutes of weekly brisk activity with two strength-training sessions to boost dermal microcirculation and systemic longevity.',
+  };
+
+  const vascularHabit: DailyHabitItem = {
+    topic: 'Vascular & Smoke Hygiene',
+    text: 'Avoid smoking and vaping—which constrict dermal capillaries and deepen perioral lines—and hydrate steadily throughout the day.',
+  };
 
   return {
-    habits: [skinHabit, lifestyleHabit, thirdHabit],
+    habits: [uvDefenseHabit, barrierHabit, nutritionHabit, sleepHabit, movementHabit, vascularHabit],
     limitationNote: hasImageLimitation
-      ? 'Image lighting, smoothing, or eyewear limited visibility of some areas, so general daily habits are provided.'
+      ? 'Image lighting, smoothing, or eyewear limited visibility of some areas, so comprehensive skin-aging habits are provided.'
       : undefined,
   };
 }

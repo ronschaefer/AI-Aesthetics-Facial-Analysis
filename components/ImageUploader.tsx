@@ -1,4 +1,4 @@
-import React, { useRef, useState, ChangeEvent } from 'react';
+import React, { useRef } from 'react';
 
 interface ImageUploaderProps {
   onImageUpload: (file: File | null) => void;
@@ -6,55 +6,80 @@ interface ImageUploaderProps {
   compact?: boolean;
 }
 
-const ImageUploader: React.FC<ImageUploaderProps> = ({ onImageUpload, disabled, compact = false }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
+const ImageUploader: React.FC<ImageUploaderProps> = ({
+  onImageUpload,
+  disabled = false,
+  compact = false,
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (file.type.startsWith('image/')) {
-        setFileName(file.name);
-        onImageUpload(file);
-      } else {
-        alert('Please upload a valid image file (e.g., JPG, PNG).');
-        setFileName(null);
-        onImageUpload(null);
-        if (fileInputRef.current) fileInputRef.current.value = '';
-      }
-    } else {
-      setFileName(null);
-      onImageUpload(null);
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    onImageUpload(file);
+    if (event.target) {
+      event.target.value = '';
     }
   };
 
-  const triggerFileInput = () => {
-    fileInputRef.current?.click();
-  };
+  if (compact) {
+    return (
+      <>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileChange}
+          disabled={disabled}
+          className="hidden"
+          aria-label="Upload facial photograph"
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => inputRef.current?.click()}
+          className="px-3 py-1.5 text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-slate-100 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f5d4] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-3.5 w-3.5 text-[#00f5d4]"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+          >
+            <path
+              fillRule="evenodd"
+              d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z"
+              clipRule="evenodd"
+            />
+          </svg>
+          Upload Photo
+        </button>
+      </>
+    );
+  }
 
   return (
-    <div className="inline-flex items-center">
+    <div className="w-full">
       <input
+        ref={inputRef}
         type="file"
         accept="image/*"
-        ref={fileInputRef}
         onChange={handleFileChange}
-        className="hidden"
         disabled={disabled}
-        aria-label="Image file input"
+        className="hidden"
+        aria-label="Upload facial photograph"
       />
       <button
         type="button"
-        onClick={triggerFileInput}
         disabled={disabled}
-        className={
-          compact
-            ? 'px-3 py-1.5 text-xs font-medium bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-100 rounded transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0'
-            : 'px-6 py-3 bg-dashboard-accent-blue hover:bg-dashboard-accent-blue-dark text-white font-medium rounded-lg shadow-sm transition duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-dashboard-accent-blue focus:ring-opacity-75 disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap shrink-0'
-        }
-        aria-label={fileName ? `Change image: ${fileName}` : 'Select image to upload'}
+        onClick={() => inputRef.current?.click()}
+        className="w-full px-4 py-3 rounded-xl border-2 border-dashed border-sky-400/45 bg-slate-900/80 hover:bg-slate-800 text-slate-100 transition flex flex-col items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {fileName ? 'Change Photo' : 'Select Photo'}
+        <span className="font-orbitron text-xs uppercase tracking-wider text-[#00f5d4]">
+          Select Frontal Portrait
+        </span>
+        <span className="text-xs text-slate-300">
+          Click to browse JPG or PNG image files
+        </span>
       </button>
     </div>
   );

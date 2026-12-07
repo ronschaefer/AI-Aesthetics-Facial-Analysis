@@ -217,7 +217,7 @@ const MiniGauge: React.FC<{ score: ParsedScore; title: string; className?: strin
         </span>
         <span className={`text-sm font-bold gauge-text text-dashboard-accent-teal`}>{score.label}</span> 
       </div>
-      <div className="w-full bg-[#03120e] rounded-full h-2.5 overflow-hidden">
+      <div className="w-full bg-slate-950/90 border border-slate-700/70 rounded-full h-2.5 overflow-hidden">
         <div
           className="h-2.5 rounded-full transition-all duration-1000 ease-out gauge-color-pulse"
           style={{ width: `${Math.max(2,percentage)}%`, ...barStyle }} 
@@ -270,7 +270,7 @@ const WrinkleBarChart: React.FC<{ wrinkles: WrinklesFineLinesDetailed }> = ({ wr
         return (
             <div key={item.name} className="flex items-center" aria-label={`${item.name} prominence: ${item.score.originalString}`}>
             <span className="text-xs text-dashboard-text-secondary w-1/4 pr-2 text-right">{item.name}</span>
-            <div className="w-3/4 bg-[#03120e] rounded-sm h-4 flex items-center overflow-hidden">
+            <div className="w-3/4 bg-slate-950/90 border border-slate-700/70 rounded-sm h-4 flex items-center overflow-hidden">
                 <div
                 className="h-full rounded-sm transition-all duration-1000 ease-out flex items-center justify-center text-center w-full gauge-color-pulse"
                 style={{
@@ -344,7 +344,7 @@ const LongevityBarGraph: React.FC<{ yearsLived: number; yearsRemaining: number; 
   
     return (
       <div className={`w-full mt-1 ${className}`}>
-        <div className="flex h-4 text-xs rounded overflow-hidden bg-[#03120e]">
+        <div className="flex h-4 text-xs rounded overflow-hidden bg-slate-950">
           {livedPercent > 0 && (
             <div
               style={{ width: `${livedPercent}%` }}
@@ -695,7 +695,9 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
          <Panel title="Pigmentation">
             <Gauge score={parseScoreValue(pigmentationIrregularities.overallPigmentationUniformityScore,0,100, "Overall Pigmentation Uniformity Score")} size={100} strokeWidth={8} title="Uniformity Score"/>
             <MiniGauge score={parseScoreValue(pigmentationIrregularities.visibleDiscolorationSeverityIndex,0,5, "Visible Discoloration Severity Index")} title="Discoloration Severity" className="mt-4"/>
-            <p className="text-xs text-dashboard-text-secondary mt-2">Sunspots: {pigmentationIrregularities.sunspotsLentigines || "N/A"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-2">Sunspots: {pigmentationIrregularities.sunspotsLentigines || "None observed"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-1">Melasma-like: {pigmentationIrregularities.melasmaLikePigmentation || "None observed"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-1">PIH / Freckles: {pigmentationIrregularities.postInflammatoryHyperpigmentation || "None"} / {pigmentationIrregularities.freckles || "None"}</p>
          </Panel>
       )}
 
@@ -704,14 +706,17 @@ const ReportDisplay: React.FC<ReportDisplayProps> = ({ report }) => {
             <Gauge score={parseScoreValue(skinTextureSurfaceIrregularities.overallSkinTextureSmoothnessScore, 0, 100, "Overall Skin Texture Smoothness Score")} size={100} strokeWidth={8} title="Smoothness Score"/>
             <MiniGauge score={parseScoreValue(skinTextureSurfaceIrregularities.surfaceRoughnessIndex, 0, 100, "Surface Roughness Index")} title="Roughness Index" className="mt-4"/>
             <p className="text-xs text-dashboard-text-secondary mt-2">Pore Visibility: {skinTextureSurfaceIrregularities.poreVisibility || "N/A"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-1">Acne Scars: {skinTextureSurfaceIrregularities.visibleScars?.acneScars || "None observed"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-1">Surgical/Traumatic Scars: {skinTextureSurfaceIrregularities.visibleScars?.surgicalTraumaticScars || "None observed"}</p>
         </Panel>
       )}
       
       {visibleRednessVascularity && (
         <Panel title="Redness & Vascularity">
             <Gauge score={parseScoreValue(visibleRednessVascularity.overallVisibleRednessIndex, 0, 5, "Overall Visible Redness Index")} size={100} strokeWidth={8} title="Overall Redness"/>
-            <p className="text-xs text-dashboard-text-secondary mt-2">Generalized Erythema: {visibleRednessVascularity.generalizedErythema || "N/A"}</p>
-            <p className="text-xs text-dashboard-text-secondary mt-1">Visible Capillaries: {visibleRednessVascularity.visibleCapillariesTelangiectasias || "N/A"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-2">Generalized Erythema: {visibleRednessVascularity.generalizedErythema || "None observed"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-1">Visible Capillaries: {visibleRednessVascularity.visibleCapillariesTelangiectasias || "None observed"}</p>
+            <p className="text-xs text-dashboard-text-secondary mt-1">Inflammation Signs: {visibleRednessVascularity.inflammationIndicatorsVisible || "None observed"}</p>
         </Panel>
       )}
 

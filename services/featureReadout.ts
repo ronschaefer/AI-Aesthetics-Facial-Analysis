@@ -18,9 +18,14 @@ export function mixReadoutSeed(value: number) {
   return (value ^ (value >>> 16)) >>> 0;
 }
 
-type Bounds = { x: number; y: number; width: number; height: number };
-type Popup = {
-  target: Point; age: number; opacity: number; onRight: boolean; atTop: boolean;
+export type Bounds = { x: number; y: number; width: number; height: number };
+export type Popup = {
+  target: Point;
+  age: number;
+  opacity: number;
+  onRight: boolean;
+  atTop: boolean;
+  imageRect?: Bounds;
 };
 
 function pulseHslFromHex(hex: string, elapsedMs: number): string {
@@ -48,6 +53,16 @@ function pulseHslFromHex(hex: string, elapsedMs: number): string {
   return `hsl(${hueDeg.toFixed(1)}, ${satPct}%, ${lightPct}%)`;
 }
 
+function availableSideGutter(stageW: number, popup: Popup): number {
+  if (!popup.imageRect) return 0;
+  const edgePad = 10;
+  const photoGap = 10;
+  if (popup.onRight) {
+    return Math.max(0, stageW - (popup.imageRect.x + popup.imageRect.width) - edgePad - photoGap);
+  }
+  return Math.max(0, popup.imageRect.x - edgePad - photoGap);
+}
+
 function drawPopup(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -59,34 +74,62 @@ function drawPopup(
   bullseye: boolean,
   drawContents: (box: Bounds) => void
 ) {
-  const { target, age, opacity, onRight, atTop } = popup;
+  const { target, age, opacity, onRight, atTop, imageRect } = popup;
   if (opacity <= 0 || target.x < 0 || target.x > width || target.y < 0 || target.y > height) return;
   const size = Math.min(width, height);
-  const margin = size * 0.022;
-  const x = onRight ? width - boxWidth - margin : margin;
-  const y = atTop ? margin : height - boxHeight - margin;
+  const edgePad = 10;
+  const photoGap = 10;
+
+  let x: number;
+  if (imageRect) {
+    const gutter = availableSideGutter(width, popup);
+    if (onRight) {
+      const gutterStart = imageRect.x + imageRect.width + photoGap;
+      x =
+        gutter >= boxWidth
+          ? Math.round(gutterStart + (gutter - boxWidth) / 2)
+          : Math.max(edgePad, Math.round(width - boxWidth - edgePad));
+    } else {
+      x =
+        gutter >= boxWidth
+          ? Math.round(edgePad + (gutter - boxWidth) / 2)
+          : edgePad;
+    }
+  } else {
+    const margin = size * 0.022;
+    x = onRight ? width - boxWidth - margin : margin;
+  }
+
+  const topSafe = 44;
+  const bottomSafe = 42;
+  const maxY = Math.max(topSafe, height - boxHeight - bottomSafe);
+  const anchorTop = (imageRect?.y ?? 0) + height * 0.1;
+  const anchorBottom = (imageRect ? imageRect.y + imageRect.height : height) - boxHeight - height * 0.1;
+  const y = Math.round(clamp(atTop ? anchorTop : anchorBottom, topSafe, maxY));
+
   const portX = onRight ? x : x + boxWidth;
   const portY = y + boxHeight / 2;
-  const elbowX = portX + size * (onRight ? -0.024 : 0.024);
+  const dx = Math.abs(portX - target.x);
+  const elbowSpan = clamp(dx * 0.24, 12, Math.max(12, size * 0.045));
+  const elbowX = onRight ? portX - elbowSpan : portX + elbowSpan;
   const trace = clamp((age - 120) / 230, 0, 1);
   const segment = Math.min(1, trace / 0.85);
 
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha *= opacity;
-  ctx.lineWidth = Math.max(1, size * 0.0024);
+  ctx.lineWidth = Math.max(1.25, size * 0.0026);
   ctx.lineJoin = 'round';
   ctx.strokeStyle = lineColor;
   ctx.beginPath();
   ctx.moveTo(target.x, target.y);
   ctx.lineTo(target.x + (elbowX - target.x) * segment, target.y + (portY - target.y) * segment);
-  if (trace > 0.85) ctx.lineTo(elbowX + (portX - elbowX) * (trace - 0.85) / 0.15, portY);
+  if (trace > 0.85) ctx.lineTo(elbowX + ((portX - elbowX) * (trace - 0.85)) / 0.15, portY);
   ctx.stroke();
 
-  const radius = size * 0.011;
-  ctx.fillStyle = '#00f5d4';
+  const radius = Math.max(4.5, size * 0.011);
+  ctx.fillStyle = bullseye ? '#00f5d4' : lineColor;
   ctx.beginPath();
-  ctx.arc(target.x, target.y, radius * 0.45, 0, Math.PI * 2);
+  ctx.arc(target.x, target.y, radius * 0.48, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   if (bullseye) {
@@ -103,22 +146,58 @@ function drawPopup(
     ctx.arc(target.x, target.y, radius * (2.2 + pulse * 1.8), 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+  } else {
+    const ringSweep = clamp((age - 130) / 340, 0, 1);
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, radius * 1.45, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * ringSweep);
+    ctx.stroke();
   }
 
   ctx.globalAlpha *= clamp((age - 270) / 180, 0, 1);
   if (!bullseye) {
-    const cardRadius = size * 0.012;
-    ctx.fillStyle = 'rgba(7, 15, 30, 0.52)';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-    ctx.lineWidth = Math.max(1, size * 0.002);
+    const cardRadius = Math.max(7, size * 0.014);
+    ctx.fillStyle = 'rgba(10, 20, 38, 0.88)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = Math.max(1.2, size * 0.0022);
     ctx.beginPath();
     ctx.roundRect(x, y, boxWidth, boxHeight, cardRadius);
     ctx.fill();
     ctx.stroke();
+
+    // Small glowing docking node at leader port
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(portX, portY, 2.5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   drawContents({ x, y, width: boxWidth, height: boxHeight });
   ctx.restore();
+}
+
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines = 2): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+      if (lines.length === maxLines - 1) {
+        continue;
+      }
+    }
+  }
+  if (current) lines.push(current);
+  if (lines.length > maxLines) {
+    const head = lines.slice(0, maxLines - 1);
+    const tail = lines.slice(maxLines - 1).join(' ');
+    return [...head, tail];
+  }
+  return lines;
 }
 
 export function drawFeatureReadout(
@@ -129,29 +208,64 @@ export function drawFeatureReadout(
   rows: readonly [string, string]
 ) {
   const size = Math.min(width, height);
-  const fontSize = Math.min(clamp(size * 0.025, 10, 22), size * 0.031);
-  const pad = fontSize * 0.68;
-  drawPopup(ctx, width, height, popup, size * 0.34, fontSize * 3.1, '#38bdf8', false, (box) => {
+  const gutter = availableSideGutter(width, popup);
+  const boxWidth =
+    gutter >= 104
+      ? Math.round(clamp(gutter - 2, 120, 188))
+      : Math.round(clamp(size * 0.31, 134, 184));
+  const titleSize = clamp(boxWidth * 0.072, 10, 12.5);
+  const bodySize = clamp(boxWidth * 0.078, 11, 13.5);
+  const padX = Math.max(9, Math.round(boxWidth * 0.068));
+  const innerWidth = boxWidth - padX * 2;
+
+  ctx.save();
+  ctx.font = `500 ${bodySize}px Rajdhani, sans-serif`;
+  const wrappedBody = wrapLines(ctx, rows[1], innerWidth, 3);
+  ctx.restore();
+
+  const lineH = bodySize * 1.22;
+  const headerH = titleSize * 1.45;
+  const padY = 10;
+  const boxHeight = Math.round(padY * 2 + headerH + 4 + wrappedBody.length * lineH);
+
+  drawPopup(ctx, width, height, popup, boxWidth, boxHeight, '#38bdf8', false, (box) => {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    rows.forEach((row, index) => {
-      const typed = Math.max(0, Math.min(row.length, Math.floor((popup.age - 310 - index * 215) / 30)));
-      if (typed === 0) return;
-      const textY = box.y + box.height * (index === 0 ? 0.31 : 0.71);
-      const content = row.slice(0, typed);
-      const textWidth = box.width - 2 * pad;
-      ctx.fillStyle = index === 0 ? '#67e8f9' : '#f1f5f9';
-      ctx.font =
-        index === 0
-          ? `600 ${fontSize * 0.95}px Orbitron, sans-serif`
-          : `500 ${fontSize * 0.92}px Rajdhani, sans-serif`;
-      ctx.fillText(content, box.x + pad, textY, textWidth);
-      if (typed < row.length) {
-        const cursorX = box.x + pad + Math.min(ctx.measureText(content).width + 2, textWidth);
+
+    const titleTyped = Math.max(0, Math.min(rows[0].length, Math.floor((popup.age - 310) / 26)));
+    if (titleTyped > 0) {
+      const titleText = rows[0].slice(0, titleTyped);
+      const titleY = box.y + padY + headerH * 0.45;
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = `700 ${titleSize}px Orbitron, sans-serif`;
+      ctx.fillText(titleText, box.x + padX, titleY, innerWidth);
+      if (titleTyped < rows[0].length) {
+        const cursorX = box.x + padX + Math.min(ctx.measureText(titleText).width + 2, innerWidth);
         ctx.fillStyle = '#00f5d4';
-        ctx.fillRect(cursorX, textY - fontSize * 0.34, Math.max(1, fontSize * 0.08), fontSize * 0.68);
+        ctx.fillRect(cursorX, titleY - titleSize * 0.4, 1.5, titleSize * 0.8);
       }
-    });
+    }
+
+    const bodyBudget = Math.max(0, Math.floor((popup.age - 510) / 22));
+    if (bodyBudget > 0) {
+      ctx.fillStyle = '#f1f5f9';
+      ctx.font = `500 ${bodySize}px Rajdhani, sans-serif`;
+      let remaining = bodyBudget;
+      wrappedBody.forEach((line, idx) => {
+        if (remaining <= 0) return;
+        const shownCount = Math.min(line.length, remaining);
+        const partial = line.slice(0, shownCount);
+        const lineY = box.y + padY + headerH + 4 + idx * lineH + lineH * 0.5;
+        ctx.fillText(partial, box.x + padX, lineY, innerWidth);
+        remaining -= shownCount;
+        if (remaining === 0 && shownCount < line.length) {
+          const cursorX = box.x + padX + Math.min(ctx.measureText(partial).width + 2, innerWidth);
+          ctx.fillStyle = '#00f5d4';
+          ctx.fillRect(cursorX, lineY - bodySize * 0.36, 1.5, bodySize * 0.72);
+          ctx.fillStyle = '#f1f5f9';
+        }
+      });
+    }
   });
 }
 
@@ -164,8 +278,12 @@ export function drawScanGauge(
   seed: number
 ) {
   const size = Math.min(width, height);
-  const panelWidth = size * 0.25;
-  const panelHeight = panelWidth * 1.12;
+  const gutter = availableSideGutter(width, popup);
+  const panelWidth =
+    gutter >= 96
+      ? Math.round(clamp(gutter - 4, 108, 146))
+      : Math.round(clamp(size * 0.24, 102, 142));
+  const panelHeight = Math.round(panelWidth * 1.14);
   const { age } = popup;
   const scoreTime = Math.max(0, age - 350);
   const step = Math.floor(scoreTime / 720);
@@ -187,15 +305,15 @@ export function drawScanGauge(
     const startAngle = -Math.PI / 2;
     const endAngle = startAngle + Math.PI * 2 * (value / (max === 0 ? 1 : max));
 
-    // Title matching ReportDisplay Gauge header (transparent over portrait)
+    // Title matching ReportDisplay Gauge header
     ctx.save();
     ctx.shadowColor = 'rgba(2, 6, 23, 0.72)';
     ctx.shadowBlur = panelWidth * 0.04;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#e2e8f0';
-    ctx.font = `600 ${panelHeight * 0.086}px Rajdhani, sans-serif`;
-    ctx.fillText(metric.label.toUpperCase(), centerX, y + panelHeight * 0.115, panelWidth * 0.94);
+    ctx.font = `600 ${Math.max(10, panelHeight * 0.088)}px Rajdhani, sans-serif`;
+    ctx.fillText(metric.label.toUpperCase(), centerX, y + panelHeight * 0.115, panelWidth * 0.96);
     ctx.restore();
 
     // Outer dashed calibration halo rotating gently around dial

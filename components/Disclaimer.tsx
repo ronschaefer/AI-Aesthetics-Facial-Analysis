@@ -10,7 +10,7 @@ const Disclaimer: React.FC = () => {
       <div className="text-center mt-4">
         <button
           onClick={() => setIsExpanded(true)}
-          className="px-5 py-2 bg-[#061e18]/88 hover:bg-[#092b22] border border-emerald-500/35 text-emerald-200 font-semibold text-xs rounded-lg shadow-sm transition duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-400 font-orbitron"
+          className="px-5 py-2 bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs rounded-lg shadow-sm transition duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-400 font-orbitron"
           aria-expanded="false"
           aria-controls={disclaimerId}
         >
@@ -21,7 +21,7 @@ const Disclaimer: React.FC = () => {
   }
 
   return (
-    <div id={disclaimerId} className="p-6 bg-[#061e18]/92 border border-amber-500/40 text-emerald-50 rounded-xl shadow-[0_0_24px_rgba(245,158,11,0.12)] mt-6" role="region" aria-live="polite">
+    <div id={disclaimerId} className="p-6 bg-slate-900/90 border border-amber-500/40 text-slate-100 rounded-xl shadow-[0_0_24px_rgba(245,158,11,0.12)] mt-6" role="region" aria-live="polite">
       <div className="flex justify-between items-center mb-3">
         <h3 className="text-lg font-semibold text-amber-300 flex items-center font-orbitron">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 mr-2 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -38,7 +38,7 @@ const Disclaimer: React.FC = () => {
             Hide Disclaimer
         </button>
       </div>
-      <p className="text-sm text-emerald-100/85">
+      <p className="text-sm text-slate-300">
         This analysis is based solely on visual assessment of the provided image and is for informational and aesthetic observation purposes only. It is <strong>not</strong> intended to be medical advice, a diagnosis, or a substitute for professional dermatological or medical consultation. Cosmetic procedures and treatments should always be discussed with qualified professionals.
       </p>
       <h4 className="text-md font-semibold text-amber-300 mt-4 mb-2 font-orbitron">Safety and Ethics Guidelines</h4>

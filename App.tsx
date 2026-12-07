@@ -21,7 +21,7 @@ import HudLeftBiometrics from './components/HudLeftBiometrics';
 import HudRightTreatments from './components/HudRightTreatments';
 import LiveAiFeed, { type LiveAiFeedItem } from './components/LiveAiFeed';
 import ConsultationSummaryModal from './components/ConsultationSummaryModal';
-import { resolveRecommendationCost } from './config/botoxOahuCatalog';
+import { buildDailyHabitsForReport, resolveRecommendationCost } from './config/botoxOahuCatalog';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/';
 
@@ -683,7 +683,7 @@ const App: React.FC = () => {
     if (recommendations) {
         output += "**== TREATMENT RECOMMENDATIONS ==**\n\n";
         if (recommendations.treatmentRecommendationReport) {
-            const { primaryRecommendations: recs, overallStrategy, importantConsiderations } = recommendations.treatmentRecommendationReport;
+            const { primaryRecommendations: recs, importantConsiderations } = recommendations.treatmentRecommendationReport;
 
             if (recs && recs.length > 0) {
                 output += "**Primary Recommendations**\n";
@@ -694,10 +694,12 @@ const App: React.FC = () => {
                     output += `   - Estimated Cost: ${resolveRecommendationCost(rec)}\n\n`;
                 });
             }
-            if (overallStrategy) {
-                output += "**Overall Suggested Approach**\n";
-                output += `${overallStrategy}\n\n`;
-            }
+            const dailyHabits = buildDailyHabitsForReport(report);
+            output += "**Daily Habits for Healthy Skin & Aging**\n";
+            dailyHabits.habits.forEach((habit) => {
+                output += `   - ${habit.topic}: ${habit.text}\n`;
+            });
+            output += "\n";
             if (importantConsiderations) {
                 output += "**Important Considerations**\n";
                 output += `${importantConsiderations}\n`;
@@ -825,15 +827,15 @@ const App: React.FC = () => {
   
     const aiScore = parseScoreValue(overallSummary?.AIAestheticsScore, 0, 100, "AI Aesthetics Score");
   
-    const panelStyle = `background-color: rgba(6, 30, 24, 0.88); border: 1px solid rgba(var(--shadow-rgb, 0, 245, 212), 0.35); border-radius: 0.75rem; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 0 20px rgba(var(--shadow-rgb, 0, 245, 212), 0.15);`;
+    const panelStyle = `background-color: rgba(15, 23, 42, 0.78); border: 1px solid rgba(var(--shadow-rgb, 0, 245, 212), 0.35); border-radius: 0.75rem; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 0 20px rgba(var(--shadow-rgb, 0, 245, 212), 0.15);`;
     const panelTitleStyleBase = `font-family: 'Orbitron', sans-serif; font-size: 1.125rem; font-weight: 600; margin-bottom: 1rem; border-bottom: 1px solid; padding-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center;`;
     
-    const textStyle = `color: #ecfdf5; font-size: 0.875rem;`;
-    const smallTextStyle = `color: #a7c4bc; font-size: 0.75rem;`;
+    const textStyle = `color: #cbd5e1; font-size: 0.875rem;`;
+    const smallTextStyle = `color: #94a3b8; font-size: 0.75rem;`;
     const infoCardItemStyle = `padding: 0.25rem 0;`; 
-    const infoCardTitleStyle = `font-size: 0.75rem; font-weight: 600; color: #a7c4bc; margin-bottom: 0; text-transform: uppercase; letter-spacing: 0.05em;`; 
+    const infoCardTitleStyle = `font-size: 0.75rem; font-weight: 600; color: #94a3b8; margin-bottom: 0; text-transform: uppercase; letter-spacing: 0.05em;`; 
     const infoCardValueStyleBase = `font-size: 0.875rem; font-weight: bold; font-family: 'Orbitron', sans-serif; margin: 0;`; 
-    const infoCardSubTextStyle = `font-size: 0.65rem; color: #a7c4bc; margin-top: 0.1rem;`;
+    const infoCardSubTextStyle = `font-size: 0.65rem; color: #94a3b8; margin-top: 0.1rem;`;
 
     const formatPanelTitleHtml = (title: string, iconSvg?: string, titleColorHex: string = '#00f5d4') => {
         return `<h3 style="${panelTitleStyleBase} color: ${titleColorHex}; border-color: ${titleColorHex};">
@@ -850,7 +852,7 @@ const App: React.FC = () => {
         <title>AI Facial Analysis Report</title>
         <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
         <style>
-          body { font-family: 'Rajdhani', sans-serif; background-color: #041410; color: #ecfdf5; margin: 0; padding: 20px; }
+          body { font-family: 'Rajdhani', sans-serif; background-color: #0a1425; color: #cbd5e1; margin: 0; padding: 20px; }
           .report-container { max-width: 800px; margin: auto; }
           .grid { display: grid; gap: 1rem; }
           .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
@@ -957,7 +959,9 @@ const App: React.FC = () => {
         ${formatPanelTitleHtml("Pigmentation")}
         ${generateSvgGaugeHtml("Uniformity Score", parseScoreValue(pigmentationIrregularities.overallPigmentationUniformityScore,0,100, "Overall Pigmentation Uniformity Score"), 100, 8)}
         ${generateHtmlMiniGauge("Discoloration Severity", parseScoreValue(pigmentationIrregularities.visibleDiscolorationSeverityIndex,0,5, "Visible Discoloration Severity Index"), '#00f5d4')}
-        <p style="${smallTextStyle} margin-top: 0.5rem;">Sunspots: ${shouldDisplayFindingForText(pigmentationIrregularities.sunspotsLentigines) ? pigmentationIrregularities.sunspotsLentigines : "N/A"}</p>
+        <p style="${smallTextStyle} margin-top: 0.5rem;">Sunspots: ${shouldDisplayFindingForText(pigmentationIrregularities.sunspotsLentigines) ? pigmentationIrregularities.sunspotsLentigines : "None observed"}</p>
+        <p style="${smallTextStyle} margin-top: 0.25rem;">Melasma-like: ${shouldDisplayFindingForText(pigmentationIrregularities.melasmaLikePigmentation) ? pigmentationIrregularities.melasmaLikePigmentation : "None observed"}</p>
+        <p style="${smallTextStyle} margin-top: 0.25rem;">PIH / Freckles: ${shouldDisplayFindingForText(pigmentationIrregularities.postInflammatoryHyperpigmentation) ? pigmentationIrregularities.postInflammatoryHyperpigmentation : "None"} / ${shouldDisplayFindingForText(pigmentationIrregularities.freckles) ? pigmentationIrregularities.freckles : "None"}</p>
       </div>`;
     }
   
@@ -967,6 +971,7 @@ const App: React.FC = () => {
         ${generateSvgGaugeHtml("Smoothness Score", parseScoreValue(skinTextureSurfaceIrregularities.overallSkinTextureSmoothnessScore, 0, 100, "Overall Skin Texture Smoothness Score"), 100, 8)}
         ${generateHtmlMiniGauge("Roughness Index", parseScoreValue(skinTextureSurfaceIrregularities.surfaceRoughnessIndex, 0, 100, "Surface Roughness Index"))}
         <p style="${smallTextStyle} margin-top: 0.5rem;">Pore Visibility: ${shouldDisplayFindingForText(skinTextureSurfaceIrregularities.poreVisibility) ? skinTextureSurfaceIrregularities.poreVisibility : "N/A"}</p>
+        <p style="${smallTextStyle} margin-top: 0.25rem;">Acne Scars: ${shouldDisplayFindingForText(skinTextureSurfaceIrregularities.visibleScars?.acneScars) ? skinTextureSurfaceIrregularities.visibleScars?.acneScars : "None observed"}</p>
       </div>`;
     }
   
@@ -974,8 +979,9 @@ const App: React.FC = () => {
       html += `<div style="${panelStyle} --shadow-rgb: 0, 245, 212;">
         ${formatPanelTitleHtml("Redness & Vascularity")}
         ${generateSvgGaugeHtml("Overall Redness", parseScoreValue(visibleRednessVascularity.overallVisibleRednessIndex, 0, 5, "Overall Visible Redness Index"), 100, 8)}
-        <p style="${smallTextStyle} margin-top: 0.5rem;">Generalized Erythema: ${shouldDisplayFindingForText(visibleRednessVascularity.generalizedErythema) ? visibleRednessVascularity.generalizedErythema : "N/A"}</p>
-        <p style="${smallTextStyle} margin-top: 0.25rem;">Visible Capillaries: ${shouldDisplayFindingForText(visibleRednessVascularity.visibleCapillariesTelangiectasias) ? visibleRednessVascularity.visibleCapillariesTelangiectasias : "N/A"}</p>
+        <p style="${smallTextStyle} margin-top: 0.5rem;">Generalized Erythema: ${shouldDisplayFindingForText(visibleRednessVascularity.generalizedErythema) ? visibleRednessVascularity.generalizedErythema : "None observed"}</p>
+        <p style="${smallTextStyle} margin-top: 0.25rem;">Visible Capillaries: ${shouldDisplayFindingForText(visibleRednessVascularity.visibleCapillariesTelangiectasias) ? visibleRednessVascularity.visibleCapillariesTelangiectasias : "None observed"}</p>
+        <p style="${smallTextStyle} margin-top: 0.25rem;">Inflammation Signs: ${shouldDisplayFindingForText(visibleRednessVascularity.inflammationIndicatorsVisible) ? visibleRednessVascularity.inflammationIndicatorsVisible : "None observed"}</p>
       </div>`;
     }
   
@@ -1220,7 +1226,7 @@ const App: React.FC = () => {
       : null;
 
   return (
-    <div className="relative min-h-screen px-2.5 sm:px-5 py-3 flex flex-col items-center text-emerald-50 print:p-0 print:bg-white print:min-h-0">
+    <div className="relative min-h-screen px-2.5 sm:px-5 py-3 flex flex-col items-center text-slate-200 print:p-0 print:bg-white print:min-h-0">
       <div className="print:hidden">
         <AmbientScanBackground
           headGender={detectedHeadGender}
@@ -1241,7 +1247,7 @@ const App: React.FC = () => {
       {/* Outer Diagnostic Console Frame */}
       <div className="w-full max-w-[1440px] flex flex-col gap-3 print:hidden">
         {/* TOP TELEMETRY CONSOLE BAR */}
-        <header className="w-full bg-[#061e18]/92 backdrop-blur-md border border-emerald-500/30 rounded-xl px-4 py-2.5 shadow-[0_0_24px_rgba(16,185,129,0.14)] flex flex-col lg:flex-row items-center justify-between gap-3">
+        <header className="w-full bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-[0_0_24px_rgba(0,245,212,0.08)] flex flex-col lg:flex-row items-center justify-between gap-3">
           {/* Brand + Engine Selector */}
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <div className="flex items-center gap-2">
@@ -1253,17 +1259,17 @@ const App: React.FC = () => {
                 aria-hidden="true"
               >
                 <circle cx="14" cy="14" r="10.5" stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 2.5" />
-                <circle cx="14" cy="14" r="4.5" stroke="#34d399" strokeWidth="1.4" />
+                <circle cx="14" cy="14" r="4.5" stroke="#60a5fa" strokeWidth="1.4" />
                 <circle cx="14" cy="14" r="1.5" fill="#00f5d4" />
               </svg>
               <h1 className="font-orbitron text-sm sm:text-base font-bold animated-gradient-text whitespace-nowrap">
                 Botox Oahu AI
               </h1>
             </div>
-            <label className="flex items-center gap-1.5 text-xs text-emerald-100/90 whitespace-nowrap">
-              <span className="text-emerald-200/70">Engine:</span>
+            <label className="flex items-center gap-1.5 text-xs text-slate-300 whitespace-nowrap">
+              <span className="text-slate-400">Engine:</span>
               <select
-                className="rounded-md border border-emerald-500/35 bg-[#092b22] px-2 py-1 text-xs font-medium text-emerald-100 focus:outline-none focus:border-[#00f5d4]"
+                className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-medium text-slate-200 focus:outline-none focus:border-[#00f5d4]"
                 value={aiProvider}
                 disabled={isLoadingAnalysis || isFetchingRecommendations}
                 onChange={(event) => {
@@ -1286,7 +1292,7 @@ const App: React.FC = () => {
           {/* Center Diagnostic Status Banner */}
           <div className="flex-1 w-full lg:w-auto max-w-xl flex flex-col items-center">
             <div className="w-full flex items-center justify-center gap-2">
-              <span className="hidden sm:inline text-[10px] font-orbitron tracking-widest text-emerald-300 font-semibold uppercase whitespace-nowrap">
+              <span className="hidden sm:inline text-[10px] font-orbitron tracking-widest text-sky-400 font-semibold uppercase whitespace-nowrap">
                 Diagnostic Status
               </span>
               <div
@@ -1295,7 +1301,7 @@ const App: React.FC = () => {
                     ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
                     : analysisReport
                     ? 'border-[#00f5d4]/50 bg-[#00f5d4]/15 text-[#00f5d4]'
-                    : 'border-emerald-500/30 bg-[#092b22] text-emerald-200'
+                    : 'border-slate-700 bg-slate-950/90 text-slate-200'
                 }`}
                 title={diagnosticHeadline}
               >
@@ -1311,7 +1317,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleStartOver}
-                  className="px-2.5 py-1 text-xs font-orbitron font-semibold uppercase tracking-wider rounded-md border border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/30 transition whitespace-nowrap"
+                  className="px-2.5 py-1 text-xs font-orbitron font-semibold uppercase tracking-wider rounded-md border border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700 transition whitespace-nowrap"
                 >
                   New Scan
                 </button>
@@ -1340,7 +1346,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowConsultationCard(true)}
-                  className="px-2.5 py-1 text-xs font-orbitron font-semibold uppercase tracking-wider rounded-md border border-[#00f5d4]/70 bg-[#00f5d4] text-[#03130f] hover:bg-emerald-300 transition whitespace-nowrap shadow-sm"
+                  className="px-2.5 py-1 text-xs font-orbitron font-semibold uppercase tracking-wider rounded-md border border-[#00f5d4]/70 bg-[#00f5d4] text-slate-950 hover:bg-teal-300 transition whitespace-nowrap shadow-sm"
                 >
                   Clinic Summary
                 </button>
@@ -1356,7 +1362,7 @@ const App: React.FC = () => {
                 <path
                   d="M 2 15 Q 20 22, 36 13 T 72 13 T 108 11"
                   fill="none"
-                  stroke="rgba(56, 189, 248, 0.55)"
+                  stroke="rgba(96, 165, 250, 0.55)"
                   strokeWidth="1.1"
                 />
               </svg>
@@ -1366,9 +1372,9 @@ const App: React.FC = () => {
 
         {/* Compact LM Studio Local Settings Drawer (only shown when LM Studio selected) */}
         {aiProvider === 'lmstudio' && (
-          <div className="w-full rounded-xl border border-emerald-500/30 bg-[#061e18]/92 backdrop-blur-md px-3.5 py-2.5 text-xs flex flex-col lg:flex-row lg:items-center gap-2.5 shadow-sm">
-            <label className="flex-1 flex items-center gap-2 text-emerald-100">
-              <span className="whitespace-nowrap text-emerald-200/75 font-semibold">LM Studio URL</span>
+          <div className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 backdrop-blur-md px-3.5 py-2.5 text-xs flex flex-col lg:flex-row lg:items-center gap-2.5 shadow-sm">
+            <label className="flex-1 flex items-center gap-2 text-slate-200">
+              <span className="whitespace-nowrap text-slate-400 font-semibold">LM Studio URL</span>
               <input
                 type="text"
                 value={lmStudioUrl}
@@ -1383,7 +1389,7 @@ const App: React.FC = () => {
                     // ignore
                   }
                 }}
-                className="flex-1 rounded-md border border-emerald-500/30 bg-[#092b22] px-2.5 py-1 text-emerald-50 focus:outline-none focus:border-[#00f5d4]"
+                className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100 focus:outline-none focus:border-[#00f5d4]"
               />
             </label>
             <button
@@ -1419,12 +1425,12 @@ const App: React.FC = () => {
                   setIsTestingLmStudio(false);
                 }
               }}
-              className="px-3 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/40 hover:bg-emerald-500/35 text-emerald-100 font-semibold transition disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="px-3 py-1 rounded-md bg-sky-500/20 border border-sky-400/40 hover:bg-sky-500/35 text-slate-100 font-semibold transition disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               {isTestingLmStudio ? 'Connecting...' : 'Load Models'}
             </button>
-            <label className="flex-1 flex items-center gap-2 text-emerald-100">
-              <span className="whitespace-nowrap text-emerald-200/75 font-semibold">Model</span>
+            <label className="flex-1 flex items-center gap-2 text-slate-200">
+              <span className="whitespace-nowrap text-slate-400 font-semibold">Model</span>
               {lmStudioModels.length > 0 ? (
                 <select
                   value={lmStudioModel}
@@ -1438,7 +1444,7 @@ const App: React.FC = () => {
                       // ignore
                     }
                   }}
-                  className="flex-1 rounded-md border border-emerald-500/30 bg-[#092b22] px-2.5 py-1 text-emerald-50"
+                  className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100"
                 >
                   {lmStudioModels.map((modelId) => (
                     <option key={modelId} value={modelId}>
@@ -1461,7 +1467,7 @@ const App: React.FC = () => {
                       // ignore
                     }
                   }}
-                  className="flex-1 rounded-md border border-emerald-500/30 bg-[#092b22] px-2.5 py-1 text-emerald-50 focus:outline-none focus:border-[#00f5d4]"
+                  className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100 focus:outline-none focus:border-[#00f5d4]"
                 />
               )}
             </label>
@@ -1485,9 +1491,9 @@ const App: React.FC = () => {
           {/* CENTER STAGE: Compact Image Dock + Active Photo/3D Scan Viewport + Bottom Telemetry */}
           <main className="flex flex-col gap-3 min-w-0">
             {/* Compact Single-Row "Provide Image" Dock */}
-            <div className="min-h-[48px] bg-[#061e18]/88 backdrop-blur-md border border-emerald-500/30 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_20px_rgba(16,185,129,0.10)]">
+            <div className="min-h-[48px] bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_20px_rgba(0,245,212,0.08)]">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-orbitron text-[11px] font-bold uppercase tracking-wider text-emerald-300 whitespace-nowrap">
+                <span className="font-orbitron text-[11px] font-bold uppercase tracking-wider text-sky-400 whitespace-nowrap">
                   Provide Image:
                 </span>
                 <ImageUploader
@@ -1500,7 +1506,7 @@ const App: React.FC = () => {
                   type="button"
                   onClick={handleTakePhotoClick}
                   disabled={!modelsLoaded || isProcessingImage || isLoadingAnalysis || isFetchingRecommendations}
-                  className="px-3 py-1.5 text-xs font-semibold bg-[#092b22] hover:bg-emerald-900/50 border border-emerald-500/35 text-emerald-100 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
                     <path
@@ -1514,7 +1520,7 @@ const App: React.FC = () => {
                 {croppedImageElement && faceLandmarks && (
                   <select
                     aria-label="Landmark overlay type"
-                    className="rounded-md border border-emerald-500/35 bg-[#092b22] px-2 py-1 text-xs text-emerald-100 font-semibold"
+                    className="rounded-md border border-slate-600 bg-slate-800 px-2 py-1 text-xs text-slate-100 font-semibold"
                     value={landmarkDetector}
                     disabled={isLoadingAnalysis || isFetchingRecommendations}
                     onChange={(event) =>
@@ -1533,7 +1539,7 @@ const App: React.FC = () => {
                     className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       showGoldenRatio
                         ? 'border-amber-400 bg-amber-500/20 text-amber-200 shadow-sm'
-                        : 'border-emerald-500/35 bg-[#092b22] text-emerald-100 hover:border-amber-400/70 hover:text-amber-200'
+                        : 'border-slate-600 bg-slate-800 text-slate-100 hover:border-amber-400/70 hover:text-amber-200'
                     }`}
                   >
                     Golden Ratio
@@ -1546,7 +1552,7 @@ const App: React.FC = () => {
                   type="button"
                   onClick={handleAnalyze}
                   disabled={isLoadingAnalysis || isFetchingRecommendations}
-                  className="px-4 py-1.5 bg-[#00f5d4] hover:bg-emerald-300 border border-[#00f5d4] text-[#03130f] font-orbitron font-bold text-xs uppercase tracking-wider rounded-md shadow-[0_0_14px_rgba(0,245,212,0.35)] transition whitespace-nowrap shrink-0"
+                  className="px-4 py-1.5 bg-[#00f5d4] hover:bg-[#38f8df] border border-[#00f5d4] text-[#05101f] font-orbitron font-bold text-xs uppercase tracking-wider rounded-md shadow-[0_0_14px_rgba(0,245,212,0.35)] transition whitespace-nowrap shrink-0"
                 >
                   Analyze &amp; Recommend
                 </button>
@@ -1557,7 +1563,7 @@ const App: React.FC = () => {
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleCenterDrop}
-              className="relative w-full h-[460px] sm:h-[520px] xl:h-[540px] shrink-0 bg-[#03120e] border-2 border-emerald-500/40 rounded-xl overflow-hidden flex flex-col items-center justify-center p-1.5 shadow-[0_0_32px_rgba(16,185,129,0.18)]"
+              className="relative w-full h-[460px] sm:h-[520px] xl:h-[540px] shrink-0 bg-[#070f1d] border-2 border-sky-400/35 rounded-xl overflow-hidden flex flex-col items-center justify-center p-1.5 shadow-[0_0_32px_rgba(56,189,248,0.16)]"
             >
               {/* Concentric Circular Telemetry Reticle Ring */}
               <svg
@@ -1580,7 +1586,7 @@ const App: React.FC = () => {
                     cy="250"
                     r="224"
                     fill="none"
-                    stroke="rgba(52, 211, 153, 0.35)"
+                    stroke="rgba(96, 165, 250, 0.35)"
                     strokeWidth="1"
                     strokeDasharray="2 7"
                   />
@@ -1591,7 +1597,7 @@ const App: React.FC = () => {
                     cy="250"
                     r="192"
                     fill="none"
-                    stroke="rgba(45, 212, 191, 0.40)"
+                    stroke="rgba(56, 189, 248, 0.40)"
                     strokeWidth="1.2"
                     strokeDasharray="48 16 12 16"
                   />
@@ -1608,23 +1614,23 @@ const App: React.FC = () => {
               <span className="pointer-events-none absolute bottom-2.5 left-2.5 w-6 h-6 border-b-2 border-l-2 border-[#00f5d4]/80 z-10" />
               <span className="pointer-events-none absolute bottom-2.5 right-2.5 w-6 h-6 border-b-2 border-r-2 border-[#00f5d4]/80 z-10" />
 
-              <div className="pointer-events-none absolute top-3 left-10 z-10 font-orbitron text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded text-[#00f5d4] bg-[#061e18]/85 border border-emerald-500/30">
+              <div className="pointer-events-none absolute top-3 left-10 z-10 font-orbitron text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded text-[#00f5d4] bg-slate-900/85 border border-slate-700/80">
                 AI Active Scan
               </div>
-              <div className="pointer-events-none absolute bottom-3 right-10 z-10 font-orbitron text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded text-emerald-200 bg-[#061e18]/85 border border-emerald-500/30">
+              <div className="pointer-events-none absolute bottom-3 right-10 z-10 font-orbitron text-[10px] font-semibold tracking-widest uppercase px-2 py-0.5 rounded text-sky-300 bg-slate-900/85 border border-slate-700/80">
                 Profile: {detectedHeadGender === 'male' ? 'Male' : 'Female'}
               </div>
 
               {!modelsLoaded && !analysisError && (
-                <p className="text-sm text-emerald-200 font-semibold animate-pulse font-orbitron z-10">
+                <p className="text-sm text-sky-300 font-semibold animate-pulse font-orbitron z-10">
                   Loading face detection models...
                 </p>
               )}
 
               {isProcessingImage && (
                 <div className="flex flex-col items-center justify-center py-8 gap-3 z-10">
-                  <div className="w-8 h-8 border-2 border-t-[#00f5d4] border-r-emerald-400 border-b-[#00f5d4] border-l-[#03120e] rounded-full animate-spin" />
-                  <p className="text-sm text-emerald-100 font-semibold font-orbitron">Detecting &amp; aligning face...</p>
+                  <div className="w-8 h-8 border-2 border-t-[#00f5d4] border-r-sky-400 border-b-[#00f5d4] border-l-[#070f1d] rounded-full animate-spin" />
+                  <p className="text-sm text-slate-200 font-semibold font-orbitron">Detecting &amp; aligning face...</p>
                 </div>
               )}
 
@@ -1657,7 +1663,7 @@ const App: React.FC = () => {
               {!isProcessingImage && !croppedImageElement && modelsLoaded && (
                 <div className="relative w-full h-full flex flex-col items-center justify-center z-[6]">
                   <HolographicHeadViewport headGender={detectedHeadGender} />
-                  <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#061e18]/88 border border-emerald-500/35 px-3 py-1 text-[11px] font-medium text-emerald-100 shadow-sm">
+                  <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900/85 border border-slate-700/80 px-3 py-1 text-[11px] font-medium text-slate-200 shadow-sm">
                     Select or drop a frontal photo to scan in center viewport
                   </p>
                 </div>
@@ -1685,25 +1691,25 @@ const App: React.FC = () => {
             {/* Bottom Center 3-Box Telemetry Tray */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {/* Left Bottom Readout: Core Phenotype */}
-              <div className="bg-[#061e18]/88 backdrop-blur-md border border-emerald-500/30 rounded-xl p-2.5 text-xs shadow-[0_0_18px_rgba(16,185,129,0.10)]">
-                <div className="text-[10px] font-orbitron font-bold uppercase tracking-wider text-emerald-300 mb-1">
+              <div className="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl p-2.5 text-xs shadow-[0_0_18px_rgba(0,245,212,0.06)]">
+                <div className="text-[10px] font-orbitron font-bold uppercase tracking-wider text-sky-400 mb-1">
                   Dermal Profile
                 </div>
                 <div className="space-y-1 text-[11px]">
                   <div className="flex justify-between gap-2">
-                    <span className="text-emerald-200/70">Fitzpatrick:</span>
-                    <span className="text-emerald-50 font-semibold truncate">
+                    <span className="text-slate-400">Fitzpatrick:</span>
+                    <span className="text-slate-100 font-semibold truncate">
                       {analysisReport?.fitzpatrickSunSafety?.estimatedFitzpatrickType || '--'}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-emerald-200/70">Face Shape:</span>
-                    <span className="text-emerald-50 font-semibold truncate">
+                    <span className="text-slate-400">Face Shape:</span>
+                    <span className="text-slate-100 font-semibold truncate">
                       {analysisReport?.facialFindings?.generalFaceShape || '--'}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-emerald-200/70">Sunburn Risk:</span>
+                    <span className="text-slate-400">Sunburn Risk:</span>
                     <span className="text-amber-300 font-semibold truncate">
                       {analysisReport?.fitzpatrickSunSafety?.sunburnLikelihoodScore || '--'}
                     </span>
@@ -1712,9 +1718,9 @@ const App: React.FC = () => {
               </div>
 
               {/* Center Bottom Readout: Biometric Oscilloscope & Longevity Target */}
-              <div className="bg-[#061e18]/88 backdrop-blur-md border border-emerald-500/30 rounded-xl p-2.5 flex flex-col justify-between shadow-[0_0_18px_rgba(16,185,129,0.10)]">
+              <div className="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl p-2.5 flex flex-col justify-between shadow-[0_0_18px_rgba(0,245,212,0.06)]">
                 <div className="flex items-center justify-between text-[10px] font-orbitron uppercase tracking-wider">
-                  <span className="text-emerald-300 font-bold">
+                  <span className="text-sky-400 font-bold">
                     {isLoadingAnalysis || isEstimatingLongevity || isFetchingRecommendations
                       ? 'Algorithm Detecting...'
                       : bottomDeathEstimate
@@ -1724,15 +1730,15 @@ const App: React.FC = () => {
                   {bottomDeathEstimate ? (
                     <span className="text-[#00f5d4] font-bold tabular-nums">{bottomDeathEstimate.formatted}</span>
                   ) : isEstimatingLongevity ? (
-                    <span className="text-emerald-300 font-semibold animate-pulse">Estimating...</span>
+                    <span className="text-sky-300 font-semibold animate-pulse">Estimating...</span>
                   ) : null}
                 </div>
-                <svg viewBox="0 0 220 38" className="w-full h-9 mt-1 bg-[#03120e] border border-emerald-500/30 rounded overflow-hidden">
+                <svg viewBox="0 0 220 38" className="w-full h-9 mt-1 bg-slate-950 border border-slate-700/80 rounded overflow-hidden">
                   <defs>
                     <linearGradient id="longevityWaveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#34d399" />
+                      <stop offset="0%" stopColor="#60a5fa" />
                       <stop offset="50%" stopColor="#00f5d4" />
-                      <stop offset="100%" stopColor="#2dd4bf" />
+                      <stop offset="100%" stopColor="#38bdf8" />
                     </linearGradient>
                     <linearGradient id="longevityAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
                       <stop offset="0%" stopColor="rgba(0, 245, 212, 0.28)" />
@@ -1759,7 +1765,7 @@ const App: React.FC = () => {
                     <path
                       d="M 0 21 Q 22 14, 44 21 T 88 21 T 132 15 T 176 23 T 220 21 Q 242 14, 264 21 T 308 21 T 352 15 T 396 23 T 440 21"
                       fill="none"
-                      stroke="rgba(52, 211, 153, 0.45)"
+                      stroke="rgba(96, 165, 250, 0.45)"
                       strokeWidth="1"
                     />
                     <path
@@ -1774,25 +1780,25 @@ const App: React.FC = () => {
               </div>
 
               {/* Right Bottom Readout: Lifestyle & Socioeconomic Visual Cues */}
-              <div className="bg-[#061e18]/88 backdrop-blur-md border border-emerald-500/30 rounded-xl p-2.5 text-xs shadow-[0_0_18px_rgba(16,185,129,0.10)]">
-                <div className="text-[10px] font-orbitron font-bold uppercase tracking-wider text-emerald-300 mb-1">
+              <div className="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl p-2.5 text-xs shadow-[0_0_18px_rgba(0,245,212,0.06)]">
+                <div className="text-[10px] font-orbitron font-bold uppercase tracking-wider text-sky-400 mb-1">
                   Visual Impression
                 </div>
                 <div className="space-y-1 text-[11px]">
                   <div className="flex justify-between gap-2">
-                    <span className="text-emerald-200/70">Grooming:</span>
+                    <span className="text-slate-400">Grooming:</span>
                     <span className="text-[#00f5d4] font-semibold truncate">
                       {analysisReport?.additionalObservations?.groomingHabits || '--'}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-emerald-200/70">Wealth Cue:</span>
-                    <span className="text-emerald-300 font-semibold truncate">
+                    <span className="text-slate-400">Wealth Cue:</span>
+                    <span className="text-sky-300 font-semibold truncate">
                       {analysisReport?.additionalObservations?.wealthStatusVisualCues || '--'}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-emerald-200/70">Weight:</span>
+                    <span className="text-slate-400">Weight:</span>
                     <span className="text-amber-300 font-semibold truncate">
                       {analysisReport?.additionalObservations?.estimatedWeightVisual?.split(/[—–-]/)[0]?.trim() || '--'}
                     </span>
@@ -1818,7 +1824,7 @@ const App: React.FC = () => {
 
         {/* FULL CLASSIC DETAILED REPORT & EXPORT SECTION BELOW THE COCKPIT */}
         {showReportSection && (
-          <div className="mt-4 rounded-xl bg-[#061e18]/88 backdrop-blur-md border border-emerald-500/30 p-5 sm:p-8 shadow-[0_0_28px_rgba(16,185,129,0.12)]">
+          <div className="mt-4 rounded-xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 p-5 sm:p-8 shadow-[0_0_28px_rgba(0,245,212,0.08)]">
             <section id="report-section" aria-live="polite">
               {isLoadingAnalysis && <LoadingSpinner />}
               {analysisError && !isLoadingAnalysis && <ErrorMessage message={analysisError} />}
@@ -1835,16 +1841,19 @@ const App: React.FC = () => {
               {recommendationError && !isFetchingRecommendations && <ErrorMessage message={recommendationError} />}
               {treatmentRecommendations && !isFetchingRecommendations && !recommendationError && analysisReport && (
                 <div className="mt-10">
-                  <TreatmentRecommendationsDisplay recommendations={treatmentRecommendations} />
+                  <TreatmentRecommendationsDisplay
+                    recommendations={treatmentRecommendations}
+                    analysisReport={analysisReport}
+                  />
                 </div>
               )}
             </section>
 
             {showActionButtons && (
-              <div className="mt-10 pt-6 border-t border-emerald-500/20 flex flex-col sm:flex-row flex-wrap justify-center items-center gap-4 sm:gap-5">
+              <div className="mt-10 pt-6 border-t border-slate-700/70 flex flex-col sm:flex-row flex-wrap justify-center items-center gap-4 sm:gap-5">
                 <button
                   onClick={handleStartOver}
-                  className="px-7 py-3 bg-[#092b22] hover:bg-emerald-900/60 border border-emerald-400/40 text-emerald-100 font-semibold rounded-lg shadow-sm transition-all duration-200 ease-in-out hover:scale-[1.02] w-full sm:w-auto font-orbitron text-sm"
+                  className="px-7 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold rounded-lg shadow-sm transition-all duration-200 ease-in-out hover:scale-[1.02] w-full sm:w-auto font-orbitron text-sm"
                 >
                   Start Over
                 </button>
@@ -1876,7 +1885,7 @@ const App: React.FC = () => {
                       ? 'bg-emerald-600 hover:bg-emerald-700'
                       : isExportingImage
                       ? 'bg-slate-600 cursor-not-allowed'
-                      : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 hover:scale-[1.02]'
+                      : 'bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 hover:scale-[1.02]'
                   }`}
                 >
                   {isExportingImage ? 'Exporting...' : imageExportSuccess ? 'Exported!' : 'Export as Image'}
@@ -1884,7 +1893,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowConsultationCard(true)}
-                  className="px-7 py-3 bg-[#00f5d4] hover:bg-emerald-300 text-[#03130f] font-semibold rounded-lg shadow-[0_0_16px_rgba(0,245,212,0.3)] transition-all duration-200 ease-in-out hover:scale-[1.02] w-full sm:w-auto font-orbitron text-sm"
+                  className="px-7 py-3 bg-[#00f5d4] hover:bg-teal-300 text-slate-950 font-semibold rounded-lg shadow-[0_0_16px_rgba(0,245,212,0.3)] transition-all duration-200 ease-in-out hover:scale-[1.02] w-full sm:w-auto font-orbitron text-sm"
                 >
                   Print / Clinic Summary
                 </button>
@@ -1895,7 +1904,7 @@ const App: React.FC = () => {
 
         <Disclaimer />
 
-        <footer className="w-full text-center text-emerald-200/70 text-xs bg-[#061e18]/92 backdrop-blur-md rounded-xl p-3 border border-emerald-500/25">
+        <footer className="w-full text-center text-slate-400 text-xs bg-slate-900/85 backdrop-blur-md rounded-xl p-3 border border-slate-700/80">
           <p>&copy; {new Date().getFullYear()} Botox Oahu AI Facial Analysis. For informational purposes only.</p>
           <p>Face detection powered by face-api.js &amp; MediaPipe. AI Analysis by Cloud Gemini or Local LM Studio.</p>
         </footer>

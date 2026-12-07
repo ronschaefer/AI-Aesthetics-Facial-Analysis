@@ -1,9 +1,10 @@
 import React from 'react';
-import { TreatmentRecommendationReport, PrimaryRecommendation } from '../types';
-import { resolveRecommendationCost } from '../config/botoxOahuCatalog';
+import { AnalysisReport, TreatmentRecommendationReport, PrimaryRecommendation } from '../types';
+import { buildDailyHabitsForReport, resolveRecommendationCost } from '../config/botoxOahuCatalog';
 
 interface TreatmentRecommendationsDisplayProps {
   recommendations: TreatmentRecommendationReport;
+  analysisReport?: AnalysisReport | null;
 }
 
 const SectionCard: React.FC<{ title: string; children: React.ReactNode; icon?: React.ReactNode | string; className?: string; titleColorClass?: string; shadowColorRGB?: string }> = 
@@ -23,23 +24,24 @@ const SectionCard: React.FC<{ title: string; children: React.ReactNode; icon?: R
 const RecommendationItem: React.FC<{ item: PrimaryRecommendation, accentColorClass?: string }> = ({ item, accentColorClass = "text-[#00f5d4]" }) => {
   const estimatedCost = resolveRecommendationCost(item);
   return (
-    <div className="mb-5 p-4 border border-emerald-500/25 rounded-xl bg-[#07241d]/85 shadow-sm">
+    <div className="mb-5 p-4 border border-slate-700/80 rounded-xl bg-slate-800/80 shadow-sm">
       <h4 className={`text-lg font-semibold ${accentColorClass} mb-2 font-orbitron`}>{item.serviceName}</h4>
-      <div className="text-emerald-100/85 space-y-2 text-sm">
-        <p><strong className="font-semibold text-emerald-200">Reasoning:</strong> {item.reasoning}</p>
-        <p><strong className="font-semibold text-emerald-200">Expected Outcome:</strong> {item.expectedOutcome}</p>
+      <div className="text-slate-200 space-y-2 text-sm">
+        <p><strong className="font-semibold text-sky-300">Reasoning:</strong> {item.reasoning}</p>
+        <p><strong className="font-semibold text-sky-300">Expected Outcome:</strong> {item.expectedOutcome}</p>
         <p><strong className="font-semibold text-amber-300">Estimated Cost:</strong> {estimatedCost}</p>
       </div>
     </div>
   );
 };
 
-const TreatmentRecommendationsDisplay: React.FC<TreatmentRecommendationsDisplayProps> = ({ recommendations }) => {
+const TreatmentRecommendationsDisplay: React.FC<TreatmentRecommendationsDisplayProps> = ({ recommendations, analysisReport }) => {
   if (recommendations.error) {
     return <p className="text-rose-400">Error fetching recommendations: {recommendations.error}</p>;
   }
 
-  const { primaryRecommendations, overallStrategy, importantConsiderations } = recommendations.treatmentRecommendationReport;
+  const { primaryRecommendations, importantConsiderations } = recommendations.treatmentRecommendationReport;
+  const dailyHabits = analysisReport ? buildDailyHabitsForReport(analysisReport) : null;
   
   const AlertIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -52,19 +54,20 @@ const TreatmentRecommendationsDisplay: React.FC<TreatmentRecommendationsDisplayP
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
   );
-  const strategyIcon = (
+
+  const habitsIcon = (
     <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
     </svg>
   );
 
   return (
-    <div className="mt-8 pt-6 border-t-2 border-emerald-500/20">
+    <div className="mt-8 pt-6 border-t-2 border-slate-700/70">
       <h2 className="text-2xl sm:text-3xl font-bold text-center animated-gradient-text mb-8 py-2 flex items-center justify-center font-orbitron">
         Personalized Treatment Suggestions
       </h2>
-      <p className="text-center text-emerald-200/75 mb-8 -mt-4 text-sm">
-        Based on your AI facial analysis, Botox Oahu suggests the following personalized plan:
+      <p className="text-center text-slate-300 mb-8 -mt-4 text-sm">
+        Based on your AI facial analysis, Botox Oahu suggests the following personalized treatments &amp; daily skin-aging habits:
       </p>
 
       {primaryRecommendations && primaryRecommendations.length > 0 && (
@@ -75,18 +78,30 @@ const TreatmentRecommendationsDisplay: React.FC<TreatmentRecommendationsDisplayP
         </SectionCard>
       )}
 
-      {overallStrategy && (
-        <SectionCard title="Overall Suggested Approach" icon={strategyIcon} titleColorClass="text-dashboard-accent-blue" shadowColorRGB='52, 211, 153'>
-          <p className="text-emerald-50 text-base sm:text-lg leading-relaxed">{overallStrategy}</p>
+      {dailyHabits && (
+        <SectionCard title="Daily Habits for Healthy Skin & Aging" icon={habitsIcon} titleColorClass="text-dashboard-accent-teal" shadowColorRGB='0, 245, 212'>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-slate-200">
+            {dailyHabits.habits.map((h) => (
+              <div key={h.topic} className="p-3 rounded-lg border border-slate-700 bg-slate-800/75">
+                <div className="font-orbitron text-xs font-bold uppercase tracking-wide text-[#00f5d4] mb-1">
+                  {h.topic}
+                </div>
+                <p className="leading-snug">{h.text}</p>
+              </div>
+            ))}
+          </div>
+          {dailyHabits.limitationNote && (
+            <p className="mt-3 text-xs text-slate-400 italic">{dailyHabits.limitationNote}</p>
+          )}
         </SectionCard>
       )}
       
       {importantConsiderations && (
-         <div className="mt-8 p-5 bg-[#061e18]/92 border border-amber-500/40 text-emerald-50 rounded-xl shadow-[0_0_20px_rgba(245,158,11,0.12)]">
+         <div className="mt-8 p-5 bg-slate-900/90 border border-amber-500/40 text-slate-100 rounded-xl shadow-[0_0_20px_rgba(245,158,11,0.12)]">
             <h4 className="text-lg font-semibold text-amber-300 mb-2 flex items-center font-orbitron">
                 <AlertIcon /> <span className="ml-2">Important Considerations</span>
             </h4>
-            <p className="text-sm text-emerald-100/85">{importantConsiderations}</p>
+            <p className="text-sm text-slate-300">{importantConsiderations}</p>
          </div>
       )}
     </div>

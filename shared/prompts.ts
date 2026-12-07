@@ -197,8 +197,7 @@ export const getTreatmentRecommendationPrompt = (analysisReport: AnalysisReport)
   const isUnder40 = facialAgeYears !== null && facialAgeYears < 40;
 
   const catalogServices = [
-    'Standard cosmetic Botox (`serviceId`: "standard_botox") — First-line neuromodulator for dynamic upper-face expression lines (forehead lines, glabellar frown lines, crow’s feet) when prominence is mild or greater (~1.5/5+). Effective both preventatively (late 20s–30s) and for established dynamic creases.',
-    'Daxxify (`serviceId`: "daxxify") — Longer-lasting neuromodulator alternative when moderate-to-strong dynamic upper-face lines (2.5/5+) are noted and extended duration between visits is helpful (do NOT also list Standard cosmetic Botox unless clearly differentiated).',
+    'Standard cosmetic Botox (`serviceId`: "standard_botox") — First-line neuromodulator (do NOT recommend Daxxify) for dynamic upper-face expression lines (forehead lines, glabellar frown lines, crow’s feet) when prominence is mild or greater (~1.5/5+). Effective both preventatively (late 20s–30s) and for established dynamic creases.',
     'Botox lip flip (`serviceId`: "botox_lip_flip", `treatmentArea`: "small_area") — Subtle upper-lip eversion or smoothing mild vertical perioral lines when perioral lines or thin upper-lip balance is noted without needing filler volume.',
     'Juvéderm, physician (`serviceId`: "juvederm_physician") or Versa, physician (`serviceId`: "versa_physician") — Physician-administered hyaluronic acid dermal fillers ONLY when structural volume loss, moderate-to-deep nasolabial folds (2.5/5+), cheek flattening, or lip contour fullness is clearly indicated.',
     'Regular microneedling (`serviceId`: "regular_microneedling", `treatmentArea`: "face" or "face_neck") — Mechanical collagen induction ideal for enlarged pores, mild-to-moderate surface roughness, early acne scars, and preventive texture/glow maintenance—especially preferred for clients UNDER 40.',
@@ -241,7 +240,7 @@ ${JSON.stringify(reportForPrompt, null, 2)}
 1.  **Analyze the Report:** Thoroughly consider all sections of the AI-generated facial analysis. **IMPORTANT: Do NOT use the 'additionalObservations' section (referred to as 'Speculative Deductions' in UI, this includes items like 'estimatedLifeExpectancy', 'raceEthnicity', 'generalHealth', etc.) for treatment recommendations as it is too speculative and not directly actionable for aesthetic treatments.** Base your recommendations SOLELY on the other sections like 'overallSummary', 'wrinklesFineLines', 'pigmentationIrregularities', 'skinTextureSurfaceIrregularities', 'visibleRednessVascularity', 'fitzpatrickSunSafety', and 'facialFindings'.
 2.  **Prioritize Distinct, Clinically Matched Recommendations:** Identify and recommend 3 to 5 distinct treatments from the Botox Oahu Service Catalog above that offer the clearest aesthetic improvement for the observed findings. Apply strict clinical matching:
     - **Age Gate for Baby Face™:** NEVER recommend **Baby Face™ amniotic fluid facial** ('baby_face_facial') or amniotic fluid add-ons when estimated facial age is under 40 years old. Also do NOT recommend **Micro Botox** or **Aquagold**.
-    - **Neuromodulators:** Select **Standard cosmetic Botox** ('standard_botox') OR **Daxxify** ('daxxify') when dynamic upper-face lines are present—avoid duplicating both in the same plan unless clearly differentiated. Add **Botox lip flip** ('botox_lip_flip', 'small_area') only if upper-lip balance or perioral lines are noted.
+    - **Neuromodulators:** Always recommend **Standard cosmetic Botox** ('standard_botox')—NEVER Daxxify—when dynamic upper-face expression lines are present. Add **Botox lip flip** ('botox_lip_flip', 'small_area') only if upper-lip balance or perioral lines are noted.
     - **Dermal Fillers:** Use **Juvéderm, physician** ('juvederm_physician') or **Versa, physician** ('versa_physician') ONLY when moderate-to-deep nasolabial folds, cheek volume loss, or lip structure support is indicated, naming the target facial area(s). Do NOT mention unlisted brands (Restylane, Sculptra, or Radiesse).
     - **Lasers & Energy Devices:** Match laser energy to Fitzpatrick type—prefer **Pico laser** ('pico_laser') for pigmentation, sunspots, and tone brightening across ALL Fitzpatrick types I–VI; reserve **Fractional CO₂ laser** ('co2_laser') strictly for Fitzpatrick Types I–III with deeper static lines, scars, or advanced photoaging. Match **RF microneedling** ('rf_microneedling') to laxity/scars, **Regular microneedling** ('regular_microneedling') to texture/pores/under-40 glow, and **Ultherapy / Lipo HIFU** ('ultherapy_hifu') or **PDO molded cog threads** ('pdo_threads') only when lower-face/neck laxity is present.
     - **Selective Spot Treatments:** Recommend **Mole removal** ('mole_removal') ONLY when noticeable moles are observed, **Amniotic fluid hair restoration** ('amniotic_hair_restoration') ONLY when hairline recession/thinning is noted, and NEVER recommend **Diode laser hair removal** for an intentional full beard.
@@ -264,7 +263,7 @@ Return your response STRICTLY in the following JSON format. Do NOT include any e
     "primaryRecommendations": [
       {
         "serviceName": "String (Name of the Botox Oahu service)",
-        "serviceId": "String (Canonical catalog key when applicable: standard_botox, botox_lip_flip, daxxify, juvederm_physician, versa_physician, baby_face_facial [ONLY age >= 40], whartons_jelly_under_eye, pico_laser, pico_tattoo_removal, co2_laser, regular_microneedling, rf_microneedling, ultherapy_hifu, pdo_threads, diode_hair_removal, mole_removal, em_slim_neo, amniotic_hair_restoration, or unspecified)",
+        "serviceId": "String (Canonical catalog key when applicable: standard_botox, botox_lip_flip, juvederm_physician, versa_physician, baby_face_facial [ONLY age >= 40], whartons_jelly_under_eye, pico_laser, pico_tattoo_removal, co2_laser, regular_microneedling, rf_microneedling, ultherapy_hifu, pdo_threads, diode_hair_removal, mole_removal, em_slim_neo, amniotic_hair_restoration, or unspecified)",
         "treatmentArea": "String (One of: face, face_neck, face_neck_chest, under_eyes, chest, scar_revision, both_hands, neck, small_area, medium_area, unspecified)",
         "reasoning": "String (Detailed explanation linking to the analysis report findings)",
         "expectedOutcome": "String (Brief description of expected visual improvement)"
@@ -520,6 +519,7 @@ export const validateAndNormalizeTreatmentRecommendations = (
   const stripUnlistedBrands = (text: string) =>
     text
       .replace(/\b(?:restylane|sculptra|radiesse)\b(?:\s*(?:,|and|or|\/)\s*\b(?:restylane|sculptra|radiesse)\b)*/gi, 'dermal fillers')
+      .replace(/\bdaxxify\b/gi, 'Botox')
       .replace(/\s{2,}/g, ' ')
       .replace(/\s+([.,;:])/g, '$1')
       .trim();
@@ -527,9 +527,15 @@ export const validateAndNormalizeTreatmentRecommendations = (
   const normalizedRecs = parsedData.treatmentRecommendationReport.primaryRecommendations
     .map((rec) => {
       const isMicroBotoxOrAquagold = /\bmicro[\s-]*botox\b|\baquagold\b/i.test(rec.serviceName);
+      const isDaxxify = rec.serviceId === 'daxxify' || /\bdaxxify\b/i.test(rec.serviceName);
       let serviceName = stripUnlistedBrands(rec.serviceName);
       let serviceId = rec.serviceId;
       let treatmentArea = rec.treatmentArea;
+
+      if (isDaxxify) {
+        serviceName = 'Standard cosmetic Botox';
+        serviceId = 'standard_botox';
+      }
 
       if (isMicroBotoxOrAquagold) {
         if (isUnder40) {
@@ -623,6 +629,10 @@ export const validateAndNormalizeTreatmentRecommendations = (
   }
 
   parsedData.treatmentRecommendationReport.primaryRecommendations = dedupedRecs.slice(0, 5);
+
+  parsedData.treatmentRecommendationReport.overallStrategy = stripUnlistedBrands(
+    parsedData.treatmentRecommendationReport.overallStrategy
+  );
 
   // Strip lingering Baby Face mentions in overallStrategy when under 40
   if (isUnder40 && /baby\s*face/i.test(parsedData.treatmentRecommendationReport.overallStrategy)) {

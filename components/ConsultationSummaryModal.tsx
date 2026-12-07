@@ -16,6 +16,12 @@ interface ConsultationSummaryModalProps {
   portraitSrc?: string | null;
 }
 
+const cleanFinding = (val?: string | null, fallback = 'None observed'): string => {
+  const trimmed = val?.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'n/a') return fallback;
+  return trimmed;
+};
+
 const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
   isOpen,
   onClose,
@@ -43,15 +49,21 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
   const lesionsSummary = getFacialLesionsDisplay(report.facialFindings);
   const topRecommendations =
     recommendations?.treatmentRecommendationReport?.primaryRecommendations?.slice(0, 3) ?? [];
-  const overallStrategy = recommendations?.treatmentRecommendationReport?.overallStrategy;
   const dailyHabits = buildDailyHabitsForReport(report);
 
+  const pig = report.pigmentationIrregularities;
+  const tex = report.skinTextureSurfaceIrregularities;
+  const red = report.visibleRednessVascularity;
+  const ff = report.facialFindings;
+  const wrk = report.wrinklesFineLines;
+  const sun = report.fitzpatrickSunSafety;
+
   const wrinkleZones = [
-    { label: 'Forehead', val: report.wrinklesFineLines?.foreheadLines?.prominence || 'N/A' },
-    { label: 'Glabella', val: report.wrinklesFineLines?.glabellarLines?.prominence || 'N/A' },
-    { label: "Crow's Feet", val: report.wrinklesFineLines?.crowsFeet?.prominence || 'N/A' },
-    { label: 'Nasolabial', val: report.wrinklesFineLines?.nasolabialFolds?.prominence || 'N/A' },
-    { label: 'Perioral', val: report.wrinklesFineLines?.perioralLines?.prominence || 'N/A' },
+    { label: 'Forehead', val: wrk?.foreheadLines?.prominence || 'N/A' },
+    { label: 'Glabella', val: wrk?.glabellarLines?.prominence || 'N/A' },
+    { label: "Crow's Feet", val: wrk?.crowsFeet?.prominence || 'N/A' },
+    { label: 'Nasolabial', val: wrk?.nasolabialFolds?.prominence || 'N/A' },
+    { label: 'Perioral', val: wrk?.perioralLines?.prominence || 'N/A' },
   ];
 
   const todayStr = new Date().toLocaleDateString('en-US', {
@@ -60,7 +72,6 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
     day: 'numeric',
   });
 
-  // Expose catalog count minimally via reference integrity if needed
   const _catalogReady = Boolean(BOTOX_OAHU_PRICE_CATALOG.standard_botox);
 
   const handlePrintPdf = () => {
@@ -140,12 +151,11 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
         <article
           id="consultation-print-card"
           ref={cardRef}
-          className="bg-white text-slate-900 rounded-xl shadow-2xl border border-teal-700/15 p-5 sm:p-6 print:shadow-none print:border-none print:rounded-none print:p-1.5 font-sans"
+          className="bg-white text-slate-900 rounded-xl shadow-2xl border border-teal-700/15 p-4 sm:p-5 print:shadow-none print:border-none print:rounded-none print:p-1 font-sans"
         >
           {/* Branded Clinic Header */}
-          <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b-2 border-teal-700 pb-2.5 mb-3.5 print:mb-2.5">
+          <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b-2 border-teal-700 pb-2 mb-2.5 print:mb-2">
             <div className="flex items-start gap-2.5">
-              {/* Subtle Tropical Botanical Leaf Mark */}
               <svg viewBox="0 0 32 32" className="w-7 h-7 shrink-0 mt-0.5 text-teal-700" aria-hidden="true">
                 <path
                   d="M6 26 C8 14, 17 7, 27 6 C25 16, 18 24, 6 26 Z"
@@ -159,29 +169,29 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
                 <div className="font-orbitron text-lg font-bold tracking-wider text-slate-900 leading-tight">
                   BOTOX OAHU
                 </div>
-                <p className="text-[11px] font-semibold tracking-wide text-teal-700 uppercase">
+                <p className="text-[10.5px] font-semibold tracking-wide text-teal-700 uppercase">
                   Physician-Led Aesthetic Consultation Summary · Honolulu, Hawaii
                 </p>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-[10.5px] text-slate-600">
                   Dr. Kathryn Schaefer, MD — Board-Certified · Over 25 Years Clinical Experience
                 </p>
               </div>
             </div>
-            <div className="sm:text-right text-[11px] text-slate-700 space-y-0.5 tabular-nums">
+            <div className="sm:text-right text-[10.5px] text-slate-700 space-y-0.5 tabular-nums">
               <div className="font-semibold text-slate-900">(808) 261-1121</div>
               <div>www.BotoxOahu.com</div>
               <div className="text-slate-500">Date: {todayStr}</div>
             </div>
           </header>
 
-          {/* Top Split: Portrait + Key Clinical Metrics (Longevity Estimate removed per clinic printout spec) */}
-          <section className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-4 mb-3.5 print:mb-2.5 items-stretch">
-            <div className="rounded-lg border border-slate-300 bg-slate-100 overflow-hidden flex items-center justify-center min-h-[155px] print:min-h-[140px]">
+          {/* Top Split: Portrait + KPIs + Baseline Skin Summary (No Longevity Estimate) */}
+          <section className="grid grid-cols-1 sm:grid-cols-[126px_1fr] gap-3 mb-2.5 print:mb-2 items-stretch">
+            <div className="rounded-lg border border-slate-300 bg-slate-100 overflow-hidden flex items-center justify-center min-h-[130px] print:min-h-[120px]">
               {portraitSrc ? (
                 <img
                   src={portraitSrc}
                   alt="Patient portrait"
-                  className="w-full h-full object-cover max-h-[175px] print:max-h-[155px]"
+                  className="w-full h-full object-cover max-h-[155px] print:max-h-[135px]"
                   referrerPolicy="no-referrer"
                 />
               ) : (
@@ -189,61 +199,55 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
               )}
             </div>
 
-            <div className="flex flex-col justify-between gap-2.5">
-              {/* 3-Column KPI Strip (Longevity Est. removed) */}
+            <div className="flex flex-col justify-between gap-2">
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-md border border-teal-700/20 bg-teal-50/45 p-2">
-                  <div className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="rounded-md border border-teal-700/20 bg-teal-50/45 px-2.5 py-1.5">
+                  <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
                     Facial Age
                   </div>
-                  <div className="text-sm sm:text-base font-bold text-slate-900 tabular-nums mt-0.5">
+                  <div className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
                     {report.overallSummary?.estimatedFacialAge || 'N/A'}
                   </div>
                 </div>
-                <div className="rounded-md border border-teal-700/20 bg-teal-50/45 p-2">
-                  <div className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="rounded-md border border-teal-700/20 bg-teal-50/45 px-2.5 py-1.5">
+                  <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
                     Aesthetics Score
                   </div>
-                  <div className="text-sm sm:text-base font-bold text-teal-800 tabular-nums mt-0.5">
+                  <div className="text-sm sm:text-base font-bold text-teal-800 tabular-nums">
                     {Math.round(aestheticsParsed.value)}%
                   </div>
                 </div>
-                <div className="rounded-md border border-sky-700/20 bg-sky-50/45 p-2">
-                  <div className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="rounded-md border border-sky-700/20 bg-sky-50/45 px-2.5 py-1.5">
+                  <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
                     Youth Index
                   </div>
-                  <div className="text-sm sm:text-base font-bold text-sky-800 tabular-nums mt-0.5">
+                  <div className="text-sm sm:text-base font-bold text-sky-800 tabular-nums">
                     {Math.round(youthParsed.value)}%
                   </div>
                 </div>
               </div>
 
-              {/* Clinical Skin & Findings Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] border-t border-slate-200 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px] border-t border-slate-200 pt-1.5 leading-snug">
                 <div>
-                  <span className="font-semibold text-slate-600">Fitzpatrick Type: </span>
+                  <span className="font-semibold text-slate-600">Fitzpatrick &amp; Photoaging: </span>
                   <span className="text-slate-900">
-                    {report.fitzpatrickSunSafety?.estimatedFitzpatrickType || 'N/A'}
+                    {cleanFinding(sun?.estimatedFitzpatrickType, 'N/A')} ({cleanFinding(sun?.observedPhotoagingLevel, 'N/A')})
                   </span>
                 </div>
                 <div>
                   <span className="font-semibold text-slate-600">Recommended SPF: </span>
+                  <span className="text-slate-900">{cleanFinding(sun?.recommendedSPF, 'SPF 30+ daily')}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-600">Radiance &amp; Firmness: </span>
                   <span className="text-slate-900">
-                    {report.fitzpatrickSunSafety?.recommendedSPF || 'SPF 30+ daily'}
+                    {cleanFinding(report.ageYouthfulness?.skinLuminosityRadiance, 'N/A')} · Firmness{' '}
+                    {cleanFinding(wrk?.visibleSkinLaxityScore, 'N/A')}
                   </span>
                 </div>
                 <div>
                   <span className="font-semibold text-slate-600">Face Shape: </span>
-                  <span className="text-slate-900">
-                    {report.facialFindings?.generalFaceShape || 'N/A'}
-                  </span>
-                </div>
-                <div>
-                  <span className="font-semibold text-slate-600">Texture &amp; Tone: </span>
-                  <span className="text-slate-900">
-                    {report.skinTextureSurfaceIrregularities?.overallSkinTextureSmoothnessScore || 'N/A'} ·{' '}
-                    {report.pigmentationIrregularities?.overallPigmentationUniformityScore || 'N/A'}
-                  </span>
+                  <span className="text-slate-900">{cleanFinding(ff?.generalFaceShape, 'N/A')}</span>
                 </div>
                 <div className="sm:col-span-2">
                   <span className="font-semibold text-slate-600">Facial Lesions or Rashes: </span>
@@ -253,53 +257,115 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
             </div>
           </section>
 
-          {/* Wrinkle Breakdown & Key Strengths */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3 print:mb-2.5 border-y border-slate-200 py-2.5">
-            <div>
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-teal-800 mb-1">
-                Wrinkle Profile ({report.wrinklesFineLines?.overallWrinkleProminenceIndex || 'N/A'})
-              </h3>
-              <div className="space-y-0.5 text-[11px]">
-                {wrinkleZones.map((z) => (
-                  <div key={z.label} className="flex justify-between gap-2 border-b border-slate-100 pb-0.5">
-                    <span className="text-slate-600">{z.label}</span>
-                    <span className="font-semibold text-slate-900">{z.val}</span>
-                  </div>
-                ))}
+          {/* Expanded Clinical Aesthetic Findings Grid (Pigmentation, Texture, Redness, Wrinkles) */}
+          <section className="mb-2.5 print:mb-2 border-y border-slate-200 py-2">
+            <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-teal-900 mb-1.5">
+              Detailed Aesthetic Findings
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[10px] leading-snug">
+              {/* Pigmentation & Sun Damage */}
+              <div className="rounded border border-slate-200/90 bg-slate-50/70 p-2 space-y-0.5">
+                <div className="font-bold uppercase tracking-wide text-teal-800">
+                  Pigmentation &amp; Tone ({cleanFinding(pig?.overallPigmentationUniformityScore, 'N/A')})
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Discoloration Index: </span>
+                  <span className="text-slate-900">{cleanFinding(pig?.visibleDiscolorationSeverityIndex, 'N/A')}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Sunspots / Lentigines: </span>
+                  <span className="text-slate-800">{cleanFinding(pig?.sunspotsLentigines)}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Melasma / PIH / Freckles: </span>
+                  <span className="text-slate-800">
+                    Melasma: {cleanFinding(pig?.melasmaLikePigmentation)} · PIH:{' '}
+                    {cleanFinding(pig?.postInflammatoryHyperpigmentation)} · Freckles: {cleanFinding(pig?.freckles)}
+                  </span>
+                </div>
               </div>
-            </div>
-            <div>
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-teal-800 mb-1">
-                Key Aesthetic Strengths &amp; Priorities
-              </h3>
-              <ul className="list-disc list-inside text-[11px] text-slate-700 space-y-0.5 leading-snug">
-                {(report.overallSummary?.keyStrengths ?? []).slice(0, 2).map((s, idx) => (
-                  <li key={`str-${idx}`}>{s}</li>
-                ))}
-                {(report.overallSummary?.primaryAreasForVisualImprovement ?? []).slice(0, 2).map((a, idx) => (
-                  <li key={`imp-${idx}`} className="text-slate-800">
-                    <span className="font-semibold">Focus:</span> {a}
-                  </li>
-                ))}
-              </ul>
+
+              {/* Skin Texture, Pores & Hydration */}
+              <div className="rounded border border-slate-200/90 bg-slate-50/70 p-2 space-y-0.5">
+                <div className="font-bold uppercase tracking-wide text-teal-800">
+                  Skin Texture &amp; Pores ({cleanFinding(tex?.overallSkinTextureSmoothnessScore, 'N/A')})
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Surface Roughness: </span>
+                  <span className="text-slate-900">{cleanFinding(tex?.surfaceRoughnessIndex, 'N/A')}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Pore Visibility: </span>
+                  <span className="text-slate-800">{cleanFinding(tex?.poreVisibility, 'N/A')}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Hydration / Oiliness / Scars: </span>
+                  <span className="text-slate-800">
+                    Dehydration: {cleanFinding(ff?.visibleDehydrationSigns)} · Oiliness: {cleanFinding(ff?.visualOiliness)} · Scars:{' '}
+                    {cleanFinding(tex?.visibleScars?.acneScars)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Redness, Vascularity & Under-Eye */}
+              <div className="rounded border border-slate-200/90 bg-slate-50/70 p-2 space-y-0.5">
+                <div className="font-bold uppercase tracking-wide text-teal-800">
+                  Redness, Vascularity &amp; Under-Eye ({cleanFinding(red?.overallVisibleRednessIndex, 'N/A')})
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Erythema &amp; Capillaries: </span>
+                  <span className="text-slate-800">
+                    {cleanFinding(red?.generalizedErythema)} · Capillaries:{' '}
+                    {cleanFinding(red?.visibleCapillariesTelangiectasias)}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Under-Eye / Dark Circles: </span>
+                  <span className="text-slate-800">{cleanFinding(ff?.darkCirclesOverview)}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-700">Key Strengths &amp; Focus: </span>
+                  <span className="text-slate-800">
+                    {(report.overallSummary?.keyStrengths ?? []).slice(0, 1).join('')}{' '}
+                    {(report.overallSummary?.primaryAreasForVisualImprovement ?? []).length > 0
+                      ? `· Focus: ${(report.overallSummary.primaryAreasForVisualImprovement ?? []).slice(0, 2).join('; ')}`
+                      : ''}
+                  </span>
+                </div>
+              </div>
+
+              {/* Wrinkle Profile */}
+              <div className="rounded border border-slate-200/90 bg-slate-50/70 p-2">
+                <div className="font-bold uppercase tracking-wide text-teal-800 mb-0.5">
+                  Wrinkle Profile ({cleanFinding(wrk?.overallWrinkleProminenceIndex, 'N/A')})
+                </div>
+                <div className="grid grid-cols-2 gap-x-2.5 gap-y-0.5">
+                  {wrinkleZones.map((z) => (
+                    <div key={z.label} className="flex justify-between gap-1 border-b border-slate-200/60 pb-0.5">
+                      <span className="text-slate-600">{z.label}</span>
+                      <span className="font-semibold text-slate-900 truncate">{z.val}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
-          {/* Top 3 Recommended Botox Oahu Procedures + Catalog Pricing */}
-          <section className="mb-3 print:mb-2.5">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-teal-900 mb-1.5">
+          {/* Top 3 Recommended Botox Oahu Procedures + Catalog Pricing (No generic Consultation Plan) */}
+          <section className="mb-2.5 print:mb-2">
+            <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-teal-900 mb-1">
               Top Recommended Botox Oahu Treatments
             </h3>
             {topRecommendations.length > 0 ? (
-              <div className="space-y-2 print:space-y-1.5">
+              <div className="space-y-1.5">
                 {topRecommendations.map((rec, idx) => {
                   const estimatedCost = resolveRecommendationCost(rec);
                   return (
                     <div
                       key={idx}
-                      className="rounded-md border border-slate-200 bg-slate-50/80 px-2.5 py-2 print:py-1.5 text-[11px] leading-snug"
+                      className="rounded-md border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-[10px] leading-snug"
                     >
-                      <div className="font-bold text-slate-900 text-xs mb-0.5">
+                      <div className="font-bold text-slate-900 text-[11px] mb-0.5">
                         {idx + 1}. {rec.serviceName}
                       </div>
                       <p className="text-slate-700 mb-0.5">
@@ -317,25 +383,18 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
                 })}
               </div>
             ) : (
-              <p className="text-[11px] text-slate-500 italic">
+              <p className="text-[10.5px] text-slate-500 italic">
                 Personalized treatment recommendations are still loading or unavailable.
               </p>
             )}
-
-            {overallStrategy && (
-              <div className="mt-2 rounded-md border border-teal-200 bg-teal-50/70 px-2.5 py-1.5 text-[11px] text-slate-800 leading-snug">
-                <span className="font-bold text-teal-900">Consultation Plan: </span>
-                {overallStrategy}
-              </div>
-            )}
           </section>
 
-          {/* Compact Daily Habits for Healthy Skin & Aging Box */}
-          <section className="mb-2.5 rounded-md border border-emerald-700/20 bg-emerald-50/45 px-3 py-2 print:py-1.5">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 mb-1">
+          {/* Expanded Daily Habits for Healthy Skin & Aging Box */}
+          <section className="mb-2 rounded-md border border-emerald-700/20 bg-emerald-50/45 px-2.5 py-2 print:py-1.5">
+            <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-900 mb-1">
               Daily Habits for Healthy Skin &amp; Aging
             </h3>
-            <ul className="space-y-0.5 text-[11px] text-slate-700 leading-snug">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[10px] text-slate-700 leading-snug">
               {dailyHabits.habits.map((h) => (
                 <li key={h.topic}>
                   <span className="font-semibold text-slate-900">{h.topic}</span> — {h.text}
@@ -343,12 +402,12 @@ const ConsultationSummaryModal: React.FC<ConsultationSummaryModalProps> = ({
               ))}
             </ul>
             {dailyHabits.limitationNote && (
-              <p className="mt-1 text-[10px] text-slate-500 italic">{dailyHabits.limitationNote}</p>
+              <p className="mt-1 text-[9.5px] text-slate-500 italic">{dailyHabits.limitationNote}</p>
             )}
           </section>
 
           {/* Footer Disclaimer */}
-          <footer className="border-t border-slate-200 pt-2 text-[9.5px] text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+          <footer className="border-t border-slate-200 pt-1.5 text-[9px] text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
             <div>
               Informational AI visual evaluation only — final candidacy and dosing require an in-person exam with Dr. Kathryn Schaefer, MD.
             </div>
